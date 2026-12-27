@@ -1,0 +1,918 @@
+<Window x:Class="TBarX.Views.DockWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TBarX Dock"
+        Icon="pack://application:,,,/img/TBarX_Icon.png"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
+        ClipToBounds="False"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        FontFamily="{DynamicResource AppFontFamily}">
+
+    <Window.Resources>
+        <!-- Estilo de botón de utilidad (Inicio / Ajustes) -->
+        <Style x:Key="DockIconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform ScaleX="1" ScaleY="1" />
+                            </Border.RenderTransform>
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#22FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#36FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DockStatusButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="StatusBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="StatusBorder" Property="Background" Value="#22FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="StatusBorder" Property="Background" Value="#36FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Estilo de botón para apps del dock -->
+        <Style x:Key="DockAppButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="AppBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                Padding="2,4,2,2">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="AppBorder" Property="Background" Value="#1EFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="AppBorder" Property="Background" Value="#30FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DockAppToolTipStyle" TargetType="ToolTip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+
+        <Style x:Key="DockWifiNetworkButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="Foreground" Value="#F4F4F5" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,7" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="NetworkItemBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NetworkItemBorder" Property="Background" Value="#2AFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="NetworkItemBorder" Property="Background" Value="#38FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PowerPlanRadioStyle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#A1A1AA" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Padding" Value="4,7" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="PlanBorder"
+                                Background="Transparent"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="PlanBorder" Property="Background" Value="#35353C" />
+                                <Setter Property="Foreground" Value="#F4F4F5" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PlanBorder" Property="Background" Value="#2A2A30" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RunningAppOpenButtonStyle" TargetType="Button">
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="Foreground" Value="#E4E4E7" />
+            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ActionBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ActionBorder" Property="Background" Value="#38FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RunningAppCloseButtonStyle"
+               TargetType="Button"
+               BasedOn="{StaticResource RunningAppOpenButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#A1A1AA" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ActionBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ActionBorder" Property="Background" Value="#33EF4444" />
+                                <Setter Property="Foreground" Value="#FCA5A5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- The dock window owns the full visual bounds; the aura is rendered on a sibling layer. -->
+    <Grid x:Name="DockRootGrid"
+          Margin="0"
+          Background="Transparent"
+          ClipToBounds="False"
+          PreviewMouseRightButtonDown="DockRootGrid_PreviewMouseRightButtonDown">
+        <Grid.ContextMenu>
+            <ContextMenu x:Name="DockContextMenu"
+                         Placement="MousePoint"
+                         TextElement.FontFamily="{DynamicResource AppFontFamily}"
+                         Opened="DockContextMenu_Opened"
+                         Closed="DockContextMenu_Closed">
+                <MenuItem Header="Administrador de tareas"
+                          Click="TaskManagerMenuItem_Click" />
+                <Separator />
+                <MenuItem x:Name="LockDockMenuItem"
+                          Header="Bloquear la barra de tareas"
+                          IsCheckable="True"
+                          Click="LockDockMenuItem_Click" />
+                <Separator />
+                <MenuItem Header="Configuración de la barra de tareas"
+                          Click="DockSettingsMenuItem_Click" />
+            </ContextMenu>
+        </Grid.ContextMenu>
+        <Border x:Name="AuraLayer"
+                Background="Transparent"
+                BorderThickness="6"
+                BorderBrush="#FF3B82F6"
+                CornerRadius="{Binding CornerRadius, ElementName=DockBorder}"
+                Margin="{Binding Margin, ElementName=DockBorder}"
+                MinHeight="56"
+                HorizontalAlignment="{Binding HorizontalAlignment, ElementName=DockBorder}"
+                VerticalAlignment="{Binding VerticalAlignment, ElementName=DockBorder}"
+                Opacity="0.85"
+                IsHitTestVisible="False"
+                Visibility="Collapsed"
+                Width="{Binding ActualWidth, ElementName=DockBorder}"
+                Height="{Binding ActualHeight, ElementName=DockBorder}"
+                SnapsToDevicePixels="True"
+                Effect="{x:Null}" />
+        <Border x:Name="DockBorder"
+                Background="#CC101216"
+                BorderBrush="#26FFFFFF"
+                BorderThickness="1"
+                CornerRadius="20"
+                Padding="10,6"
+                MinHeight="56"
+                Margin="10,0,10,4"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Bottom"
+                Effect="{x:Null}">
+
+            <Grid x:Name="DockContentGrid" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 1. Botón de Inicio -->
+                <StackPanel x:Name="StartAppsPanel"
+                            Grid.Column="0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center">
+                    <Button x:Name="StartButton"
+                        Style="{StaticResource DockIconButtonStyle}"
+                        ToolTip="Inicio"
+                        Click="StartButton_Click"
+                        MouseEnter="AnimatedElement_MouseEnter"
+                        MouseLeave="AnimatedElement_MouseLeave">
+                    <Button.RenderTransform>
+                        <ScaleTransform ScaleX="1" ScaleY="1" />
+                    </Button.RenderTransform>
+                    <Button.RenderTransformOrigin>0.5,0.5</Button.RenderTransformOrigin>
+                    <!-- Icono estilo Windows limpio -->
+                    <Grid Width="18" Height="18">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="2" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="2" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Row="0" Grid.Column="0" Background="#F4F4F5" CornerRadius="1" />
+                        <Border Grid.Row="0" Grid.Column="2" Background="#F4F4F5" CornerRadius="1" />
+                        <Border Grid.Row="2" Grid.Column="0" Background="#F4F4F5" CornerRadius="1" />
+                        <Border Grid.Row="2" Grid.Column="2" Background="#F4F4F5" CornerRadius="1" />
+                    </Grid>
+                    </Button>
+
+                <!-- 2. Separador vertical izquierdo -->
+                    <Rectangle x:Name="LeftSeparator"
+                           Width="1"
+                           Height="26"
+                           Fill="#26FFFFFF"
+                           Margin="8,0"
+                           VerticalAlignment="Center" />
+
+                    <!-- 3. Zona de aplicaciones -->
+                    <ItemsControl x:Name="AppsItemsControl"
+                              VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource DockAppButtonStyle}"
+                                    ToolTipService.InitialShowDelay="250"
+                                    ToolTipService.BetweenShowDelay="250"
+                                    ToolTipService.ShowDuration="10000"
+                                    Tag="{Binding}"
+                                    AllowDrop="True"
+                                    Click="AppButton_Click"
+                                    PreviewMouseLeftButtonDown="AppButton_PreviewMouseLeftButtonDown"
+                                    PreviewMouseLeftButtonUp="AppButton_PreviewMouseLeftButtonUp"
+                                    PreviewMouseMove="AppButton_PreviewMouseMove"
+                                    DragOver="AppButton_DragOver"
+                                    Drop="AppButton_Drop"
+                                    MouseEnter="AnimatedElement_MouseEnter"
+                                    MouseLeave="AnimatedElement_MouseLeave"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Button.ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                                 FontFamily="{DynamicResource AppFontFamily}">
+                                        <MenuItem Header="Abrir / Nueva ventana"
+                                                  Click="DockAppOpen_Click" />
+                                        <MenuItem Header="Ejecutar como administrador"
+                                                  Click="DockAppRunAs_Click" />
+                                        <Separator />
+                                        <MenuItem Header="Anclar al Dock"
+                                                  Visibility="{Binding PinVisibility}"
+                                                  Click="DockAppPin_Click" />
+                                        <MenuItem Header="Desanclar del Dock"
+                                                  Visibility="{Binding UnpinVisibility}"
+                                                  Click="DockAppPin_Click" />
+                                        <Separator />
+                                        <MenuItem Header="Cerrar ventana"
+                                                  Visibility="{Binding RunningVisibility}"
+                                                  Click="DockAppClose_Click" />
+                                        <MenuItem Header="Cerrar todas las ventanas"
+                                                  Visibility="{Binding RunningVisibility}"
+                                                  Click="DockAppCloseAll_Click" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                                <Button.ToolTip>
+                                    <ToolTip Style="{StaticResource DockAppToolTipStyle}"
+                                             Placement="Top"
+                                             VerticalOffset="-8"
+                                             DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                        <Border Background="#E618181B"
+                                                BorderBrush="#26FFFFFF"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="10,7">
+                                            <StackPanel MaxWidth="260">
+                                                <TextBlock Text="{Binding ApplicationName}"
+                                                           Foreground="#F4F4F5"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding WindowTitle}"
+                                                           Foreground="#A1A1AA"
+                                                           FontSize="11"
+                                                           Margin="0,3,0,0"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Border>
+                                    </ToolTip>
+                                </Button.ToolTip>
+                                <Button.RenderTransform>
+                                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                                </Button.RenderTransform>
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="7" />
+                                    </Grid.RowDefinitions>
+
+                                    <Image Grid.Row="0"
+                                           Width="28"
+                                           Height="28"
+                                           Source="{Binding Icon}"
+                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                           Stretch="Uniform"
+                                           VerticalAlignment="Center"
+                                           HorizontalAlignment="Center" />
+
+                                    <!-- Indicador circular de app abierta (4x4) -->
+                                    <Ellipse Grid.Row="1"
+                                             Width="4"
+                                             Height="4"
+                                             Fill="#FFFFFF"
+                                             Opacity="0.92"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Bottom"
+                                             Visibility="{Binding RunningVisibility}" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- 4. Separador vertical derecho -->
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Right">
+                    <Rectangle x:Name="RightSeparator"
+                           Width="1"
+                           Height="26"
+                           Fill="#26FFFFFF"
+                           Margin="8,0"
+                           VerticalAlignment="Center" />
+
+                <!-- 5. Botón de Ajustes / Controles (abre MainWindow) -->
+                <Button x:Name="SettingsButton"
+                        Style="{StaticResource DockIconButtonStyle}"
+                        ToolTip="Abrir configuración de TBarX"
+                        Click="SettingsButton_Click"
+                        MouseEnter="AnimatedElement_MouseEnter"
+                        MouseLeave="AnimatedElement_MouseLeave"
+                        RenderTransformOrigin="0.5,0.5">
+                    <Button.RenderTransform>
+                        <ScaleTransform ScaleX="1" ScaleY="1" />
+                    </Button.RenderTransform>
+                    <TextBlock Text="&#xE713;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="16"
+                               Foreground="#E4E4E7" />
+                </Button>
+
+                <!-- Iconos compactos de estado y acceso rápido -->
+                <StackPanel x:Name="StatusIconsPanel"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="3,0,2,0">
+                    <Button x:Name="TaskViewButton"
+                            Style="{StaticResource DockStatusButtonStyle}"
+                            ToolTip="Aplicaciones en ejecución"
+                            Click="TaskViewButton_Click">
+                        <Grid Width="17" Height="17">
+                            <Border Width="12"
+                                    Height="10"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Background="#101216"
+                                    BorderBrush="#D4D4D8"
+                                    BorderThickness="1"
+                                    CornerRadius="1" />
+                            <Border Width="12"
+                                    Height="10"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Background="#101216"
+                                    BorderBrush="#D4D4D8"
+                                    BorderThickness="1"
+                                    CornerRadius="1" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="WifiStatusButton"
+                            Style="{StaticResource DockStatusButtonStyle}"
+                            ToolTip="Red: Comprobando conexión"
+                            Click="WifiButton_Click">
+                        <TextBlock x:Name="WifiStatusText"
+                                   Text="&#xE701;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="15"
+                                   Foreground="#D4D4D8" />
+                    </Button>
+                    <Button x:Name="BatteryStatusButton"
+                            Style="{StaticResource DockStatusButtonStyle}"
+                            ToolTip="Estado de batería no disponible"
+                            Click="BatteryButton_Click">
+                        <Grid Width="22" Height="14">
+                            <Border Width="18"
+                                    Height="10"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    BorderBrush="#D4D4D8"
+                                    BorderThickness="1"
+                                    CornerRadius="1">
+                                <Rectangle x:Name="BatteryFill"
+                                           Width="0"
+                                           Height="6"
+                                           Margin="1,0,0,0"
+                                           HorizontalAlignment="Left"
+                                           VerticalAlignment="Center"
+                                           Fill="#F4F4F5" />
+                            </Border>
+                            <Border Width="2"
+                                    Height="4"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Background="#D4D4D8"
+                                    CornerRadius="0,1,1,0" />
+                            <Path x:Name="BatteryChargingIcon"
+                                  Data="M 5,0 L 0,5 H 3 L 2,10 L 7,4 H 4 Z"
+                                  Width="6"
+                                  Height="9"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Fill="#4ADE80"
+                                  Stretch="Fill"
+                                  Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="NotificationsButton"
+                            Style="{StaticResource DockStatusButtonStyle}"
+                            ToolTip="Notificaciones y controles"
+                            Click="NotificationsButton_Click">
+                        <TextBlock Text="&#xE7F4;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="15"
+                                   Foreground="#D4D4D8" />
+                    </Button>
+                </StackPanel>
+
+                <!-- 6. Reloj y fecha en tiempo real -->
+                <Border x:Name="ClockPanel"
+                        Margin="10,0,6,0"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        Cursor="Hand"
+                        ToolTip="Notificaciones y controles"
+                        MouseLeftButtonUp="ClockPanel_Click">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock x:Name="ClockTimeText"
+                                       Text="00:00"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="#F4F4F5"
+                                       VerticalAlignment="Center"
+                                       LineHeight="15" />
+                            <TextBlock x:Name="ClockAmPmText"
+                                       Text="AM"
+                                       FontSize="9.5"
+                                       Foreground="#C8FFFFFF"
+                                       VerticalAlignment="Bottom"
+                                       Margin="3,0,0,1"
+                                       Visibility="Collapsed" />
+                        </StackPanel>
+                        <TextBlock x:Name="ClockDateText"
+                                   Text="01/01/2026"
+                                   FontSize="10"
+                                   Foreground="#B4B8C4"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,1,0,0" />
+                    </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Popup x:Name="RunningAppsPopup"
+               Placement="Custom"
+               StaysOpen="False"
+               AllowsTransparency="True"
+               PopupAnimation="Fade"
+               Closed="RunningAppsPopup_Closed">
+            <Border Width="320"
+                    MaxHeight="390"
+                    TextElement.FontFamily="{DynamicResource AppFontFamily}"
+                    Background="{DynamicResource SurfacePanelBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource PanelCornerRadius}"
+                    Padding="12">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18"
+                                      ShadowDepth="4"
+                                      Opacity="0.4"
+                                      Color="#000000" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="Aplicaciones en ejecución"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="#F4F4F5"
+                               Margin="2,0,0,8" />
+                    <TextBlock x:Name="RunningAppsEmptyText"
+                               Text="No hay ventanas abiertas"
+                               Foreground="#A1A1AA"
+                               FontSize="12"
+                               Margin="2,8"
+                               Visibility="Collapsed" />
+                    <ScrollViewer MaxHeight="330"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="RunningWindowsItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="8"
+                                            Padding="6"
+                                            Margin="0,2">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#1FFFFFFF" />
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#2AFFFFFF" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Grid MinHeight="36">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="30" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Image Grid.Column="0"
+                                                   Width="22"
+                                                   Height="22"
+                                                   Source="{Binding Icon}"
+                                                   Stretch="Uniform"
+                                                   VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Name}"
+                                                       Foreground="#E4E4E7"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Name}" />
+                                            <Button Grid.Column="2"
+                                                    Content="Abrir"
+                                                    Tag="{Binding}"
+                                                    Click="RunningAppActivate_Click"
+                                                    Style="{StaticResource RunningAppOpenButtonStyle}" />
+                                            <Button Grid.Column="3"
+                                                    Content="Cerrar"
+                                                    Tag="{Binding}"
+                                                    Click="RunningAppClose_Click"
+                                                    Style="{StaticResource RunningAppCloseButtonStyle}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="NetworkPopup"
+               Placement="Custom"
+               StaysOpen="False"
+               AllowsTransparency="True"
+               PopupAnimation="Fade"
+               Closed="NetworkPopup_Closed">
+            <Border Width="320"
+                    MaxHeight="520"
+                    TextElement.FontFamily="{DynamicResource AppFontFamily}"
+                    Background="{DynamicResource SurfacePanelBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource PanelCornerRadius}"
+                    Padding="14">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18"
+                                      ShadowDepth="4"
+                                      Opacity="0.4"
+                                      Color="#000000" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="Wi-Fi"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="#F4F4F5"
+                               Margin="2,0,0,10" />
+                    <Border CornerRadius="8"
+                            Padding="6"
+                            Margin="0,0,0,8">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#1FFFFFFF" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#2AFFFFFF" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <TextBlock x:Name="ConnectedWifiNameText"
+                                       Text="Sin conexión Wi-Fi"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       Foreground="#F4F4F5"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="NetworkStatusText"
+                                       Text="Conéctate a una red disponible"
+                                       FontSize="11"
+                                       Foreground="#93C5FD"
+                                       Margin="0,3,0,9" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Propiedades"
+                                        Click="WifiPropertiesButton_Click"
+                                        HorizontalAlignment="Left"
+                                        Margin="0,0,6,0"
+                                        Padding="8,5"
+                                        Style="{StaticResource RunningAppOpenButtonStyle}" />
+                                <Button x:Name="DisconnectWifiButton"
+                                        Grid.Column="1"
+                                        Content="Desconectar"
+                                        Click="DisconnectWifiButton_Click"
+                                        IsEnabled="False"
+                                        Padding="9,5"
+                                        Style="{StaticResource RunningAppOpenButtonStyle}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Redes disponibles"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="#D4D4D8"
+                               Margin="2,3,0,4" />
+                    <TextBlock x:Name="AvailableNetworksEmptyText"
+                               Text="Buscando redes disponibles..."
+                               FontSize="11"
+                               Foreground="#A1A1AA"
+                               Margin="8,5" />
+                    <ScrollViewer MaxHeight="190"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="AvailableWifiNetworksItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource DockWifiNetworkButtonStyle}"
+                                            Tag="{Binding}"
+                                            Click="ConnectWifiNetwork_Click">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="20" />
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="40" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="&#xE701;"
+                                                       FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="15"
+                                                       Foreground="#D4D4D8"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="&#xE72E;"
+                                                       FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="11"
+                                                       Foreground="#A1A1AA"
+                                                       Visibility="{Binding LockIconVisibility}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding Name}"
+                                                       FontSize="12"
+                                                       Foreground="#F4F4F5"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"
+                                                       ToolTip="{Binding Name}" />
+                                            <TextBlock Grid.Column="3"
+                                                       Text="{Binding SignalText}"
+                                                       FontSize="10"
+                                                       Foreground="#A1A1AA"
+                                                       HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Button Content="Configuración de red e Internet"
+                            HorizontalContentAlignment="Left"
+                            Click="NetworkSettingsButton_Click"
+                            Padding="8,6"
+                            Margin="0,4,0,0"
+                            Background="Transparent"
+                            Foreground="#F4F4F5"
+                            BorderThickness="0"
+                            Cursor="Hand" />
+                    <Border Height="1" Background="#323238" Margin="0,7,0,8" />
+                    <UniformGrid Rows="1" Columns="3">
+                        <Button Content="Wi-Fi"
+                                Click="WifiQuickButton_Click"
+                                Margin="2"
+                                MinHeight="52"
+                                Padding="4,6"
+                                Style="{StaticResource RunningAppOpenButtonStyle}" />
+                        <Button Content="Modo avión"
+                                Click="AirplaneQuickButton_Click"
+                                Margin="2"
+                                MinHeight="52"
+                                Padding="4,6"
+                                Style="{StaticResource RunningAppOpenButtonStyle}" />
+                        <Button Click="HotspotQuickButton_Click"
+                                Margin="2"
+                                MinHeight="52"
+                                Padding="4,5"
+                                Style="{StaticResource RunningAppOpenButtonStyle}">
+                            <TextBlock Text="Zona con cobertura"
+                                       FontSize="10"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       HorizontalAlignment="Center" />
+                        </Button>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="PowerPopup"
+               Placement="Custom"
+               StaysOpen="False"
+               AllowsTransparency="True"
+               PopupAnimation="Fade"
+               Closed="PowerPopup_Closed">
+            <Border Width="270"
+                    TextElement.FontFamily="{DynamicResource AppFontFamily}"
+                    Background="{DynamicResource SurfacePanelBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource PanelCornerRadius}"
+                    Padding="16">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18"
+                                      ShadowDepth="4"
+                                      Opacity="0.4"
+                                      Color="#000000" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock x:Name="BatteryPercentText"
+                               Text="--%"
+                               FontSize="28"
+                               FontWeight="SemiBold"
+                               Foreground="#F4F4F5" />
+                    <TextBlock x:Name="BatteryPowerStateText"
+                               Text="Estado de batería no disponible"
+                               FontSize="11"
+                               Foreground="#A1A1AA"
+                               Margin="0,1,0,14" />
+                    <Border Background="{DynamicResource SurfaceCardBrush}"
+                            BorderBrush="#22FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource PanelCornerRadius}"
+                            Padding="3">
+                        <UniformGrid Rows="1" Columns="3">
+                            <RadioButton x:Name="PowerSaverRadio"
+                                         Content="Ahorro"
+                                         GroupName="DockPowerPlan"
+                                         Tag="a1841308-3541-4fab-bc81-f71556f20b4a"
+                                         Checked="PowerPlanRadio_Checked"
+                                         Style="{StaticResource PowerPlanRadioStyle}" />
+                            <RadioButton x:Name="BalancedRadio"
+                                         Content="Equilibrado"
+                                         GroupName="DockPowerPlan"
+                                         Tag="381b4222-f694-41f0-9685-ff5bb260df2e"
+                                         Checked="PowerPlanRadio_Checked"
+                                         Style="{StaticResource PowerPlanRadioStyle}" />
+                            <RadioButton x:Name="HighPerformanceRadio"
+                                         Content="Alto rendimiento"
+                                         GroupName="DockPowerPlan"
+                                         Tag="8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+                                         Checked="PowerPlanRadio_Checked"
+                                         Style="{StaticResource PowerPlanRadioStyle}" />
+                        </UniformGrid>
+                    </Border>
+                    <TextBlock x:Name="PowerPlanStatusText"
+                               Text=" "
+                               FontSize="10"
+                               Foreground="#71717A"
+                               Margin="0,7,0,0"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</Window>

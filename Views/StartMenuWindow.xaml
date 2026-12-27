@@ -1,0 +1,291 @@
+<Window x:Class="TBarX.Views.StartMenuWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Inicio de TBarX"
+        Width="600"
+        Height="540"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        WindowStartupLocation="Manual"
+        FontFamily="{DynamicResource AppFontFamily}"
+        Deactivated="Window_Deactivated">
+    <Window.Resources>
+        <Style x:Key="PowerButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="Background" Value="#1E1E22" />
+            <Setter Property="Foreground" Value="#D4D4D8" />
+            <Setter Property="BorderBrush" Value="#22FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="PowerBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="18">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PowerBorder" Property="Background" Value="#35353C" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border x:Name="MenuBorder"
+            Opacity="1"
+            Background="{DynamicResource SurfacePanelBrush}"
+            BorderBrush="{DynamicResource SurfaceBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource PanelCornerRadius}"
+            Padding="20">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="MenuTranslation" Y="0" />
+        </Border.RenderTransform>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Height="44"
+                    Padding="12,0">
+                <DockPanel LastChildFill="True">
+                    <TextBlock Text="&#xE721;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="15"
+                               Foreground="#A1A1AA"
+                               VerticalAlignment="Center"
+                               Margin="0,0,10,0" />
+                    <TextBox x:Name="SearchTextBox"
+                             Text="Buscar apps y archivos..."
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Foreground="#A1A1AA"
+                             FontSize="13"
+                             VerticalContentAlignment="Center"
+                             CaretBrush="#F4F4F5"
+                             GotKeyboardFocus="SearchTextBox_GotKeyboardFocus"
+                             LostKeyboardFocus="SearchTextBox_LostKeyboardFocus"
+                             TextChanged="SearchTextBox_TextChanged" />
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Row="1" Margin="0,16,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="PinnedTabButton"
+                            Content="Fijados"
+                            Click="PinnedTabButton_Click"
+                            Padding="14,7"
+                            Margin="0,0,6,0"
+                            Background="#2A2A30"
+                            Foreground="#F4F4F5"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            FontSize="12.5" />
+                    <Button x:Name="AllAppsTabButton"
+                            Content="Todas las apps"
+                            Click="AllAppsTabButton_Click"
+                            Padding="14,7"
+                            Background="Transparent"
+                            Foreground="#A1A1AA"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            FontSize="12.5" />
+                </StackPanel>
+                <TextBlock x:Name="PinnedCountText"
+                           Grid.Column="1"
+                           Text="0 fijados"
+                           Foreground="#71717A"
+                           FontSize="11"
+                           VerticalAlignment="Center"
+                           Margin="8,0,2,0" />
+            </Grid>
+
+            <StackPanel x:Name="RecentAppsPanel"
+                        Grid.Row="2"
+                        Margin="0,0,0,10">
+                <TextBlock Text="Recientes"
+                           Foreground="#A1A1AA"
+                           FontSize="11"
+                           Margin="2,0,0,7" />
+                <ItemsControl x:Name="RecentAppsItemsControl">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Click="LaunchApp_Click"
+                                    Tag="{Binding}"
+                                    Width="132"
+                                    Height="48"
+                                    Margin="0,0,8,0"
+                                    Padding="8,5"
+                                    Background="{DynamicResource SurfaceCardBrush}"
+                                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                                    BorderThickness="1"
+                                    Foreground="#F4F4F5"
+                                    Cursor="Hand">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Width="26"
+                                           Height="26"
+                                           Source="{Binding Icon}"
+                                           Stretch="Uniform"
+                                           Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontSize="11"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxWidth="82" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="RecentEmptyText"
+                           Text="Las aplicaciones que abras aparecerán aquí."
+                           Foreground="#71717A"
+                           FontSize="10.5" />
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="3"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="AppsItemsControl">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Click="LaunchApp_Click"
+                                    Tag="{Binding}"
+                                    ContextMenuService.IsEnabled="True"
+                                    Height="66"
+                                    Margin="0,0,8,8"
+                                    Padding="10,8"
+                                    Background="{DynamicResource SurfaceCardBrush}"
+                                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                                    BorderThickness="1"
+                                    Foreground="#F4F4F5"
+                                    Cursor="Hand"
+                                    HorizontalContentAlignment="Stretch">
+                                <Button.ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}"
+                                                 Opened="AppContextMenu_Opened"
+                                                 Closed="AppContextMenu_Closed"
+                                                 Background="{DynamicResource SurfaceCardBrush}"
+                                                 Foreground="#F4F4F5"
+                                                 BorderBrush="#323238"
+                                                 BorderThickness="1"
+                                                 Padding="4">
+                                        <MenuItem Header="Abrir" Uid="open" Tag="{Binding}" Click="AppContextMenu_Click" />
+                                        <MenuItem Header="Ejecutar como administrador" Uid="admin" Tag="{Binding}" Click="AppContextMenu_Click" />
+                                        <MenuItem Header="Abrir ubicación del archivo" Uid="location" Tag="{Binding}" Click="AppContextMenu_Click" />
+                                        <Separator />
+                                        <MenuItem Header="Anclar al Dock" Uid="pin" Tag="{Binding}" Click="AppContextMenu_Click" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Card"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                CornerRadius="12"
+                                                Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter VerticalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Card" Property="Background" Value="#2A2A30" />
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="Card" Property="Background" Value="#35353C" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Width="34"
+                                           Height="34"
+                                           Source="{Binding Icon}"
+                                           Stretch="Uniform"
+                                           Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontSize="12.5"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxWidth="205" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <DockPanel Grid.Row="4" Margin="0,14,0,0" LastChildFill="False">
+                <TextBlock x:Name="EmptyText"
+                           Text="No se encontraron aplicaciones"
+                           Foreground="#71717A"
+                           FontSize="11"
+                           VerticalAlignment="Center"
+                           Visibility="Collapsed"
+                           DockPanel.Dock="Left" />
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            DockPanel.Dock="Right"
+                            x:Name="PowerButtonsPanel">
+                    <Button Content="&#xE1F7;"
+                            FontFamily="Segoe MDL2 Assets"
+                            ToolTip="Bloquear"
+                            Click="LockButton_Click"
+                            Style="{StaticResource PowerButtonStyle}" />
+                    <Button Content="&#xE708;"
+                            FontFamily="Segoe MDL2 Assets"
+                            ToolTip="Suspender"
+                            Click="SuspendButton_Click"
+                            Style="{StaticResource PowerButtonStyle}" />
+                    <Button Content="&#xE72C;"
+                            FontFamily="Segoe MDL2 Assets"
+                            ToolTip="Reiniciar"
+                            Click="RestartButton_Click"
+                            Style="{StaticResource PowerButtonStyle}" />
+                    <Button Content="&#xE7E8;"
+                            FontFamily="Segoe MDL2 Assets"
+                            ToolTip="Apagar"
+                            Click="ShutdownButton_Click"
+                            Style="{StaticResource PowerButtonStyle}" />
+                </StackPanel>
+            </DockPanel>
+        </Grid>
+    </Border>
+
+</Window>
