@@ -1,10 +1,10 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using TBarX.Core;
+using TBarX.Models;
 
 namespace TBarX.Views;
 
@@ -40,6 +40,18 @@ public partial class WindowPreviewPopup : Window
         WindowTitle.Text = string.IsNullOrWhiteSpace(title) ? "Ventana abierta" : title;
         WindowIcon.Source = icon;
         Closed += (_, _) => UnregisterThumbnail();
+    }
+
+    public void ApplyBorderSettings(TaskbarSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        BorderLightingService.ApplyModalBorder(
+            PreviewRoot,
+            settings,
+            TryFindResource("SurfaceBorderBrush") as Brush
+                ?? new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x38)),
+            Color.FromRgb(0x32, 0x32, 0x38));
     }
 
     public bool ShowPreview()

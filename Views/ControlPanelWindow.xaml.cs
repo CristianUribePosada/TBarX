@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using TBarX.Core;
+using TBarX.Models;
 
 namespace TBarX.Views;
 
@@ -15,11 +16,12 @@ public partial class ControlPanelWindow : Window
     private AudioVolumeService? _audioVolumeService;
     private bool _initializingVolume;
 
-    public ControlPanelWindow(Action openSettingsAction, DockWindow dockWindow)
+    public ControlPanelWindow(Action openSettingsAction, DockWindow dockWindow, TaskbarSettings settings)
     {
         InitializeComponent();
         _openSettingsAction = openSettingsAction ?? throw new ArgumentNullException(nameof(openSettingsAction));
         _dockWindow = dockWindow ?? throw new ArgumentNullException(nameof(dockWindow));
+        ApplySettings(settings);
 
         Owner = dockWindow;
         Loaded += (_, _) =>
@@ -30,6 +32,18 @@ public partial class ControlPanelWindow : Window
         Closed += (_, _) => _audioVolumeService?.Dispose();
     }
 
+    public void ApplySettings(TaskbarSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        BorderLightingService.ApplyModalBorder(
+            ControlPanelBorder,
+            settings,
+            TryFindResource("SurfaceBorderBrush") as Brush
+                ?? new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x38)),
+            Color.FromRgb(0x32, 0x32, 0x38));
+    }
+
     private void PositionAboveDock()
     {
         Rect workArea = SystemParameters.WorkArea;
@@ -37,7 +51,7 @@ public partial class ControlPanelWindow : Window
             _dockWindow.GetControlPanelRight() - ActualWidth,
             workArea.Left + 8,
             workArea.Right - ActualWidth - 8);
-        Top = Math.Max(workArea.Top + 8, _dockWindow.GetVisibleDockCapsuleTop() - ActualHeight - 12);
+        Top = Math.Max(workArea.Top + 8, _dockWindow.GetVisibleDockCapsuleTop() - ActualHeight - 6);
     }
 
     private void InitializeVolume()

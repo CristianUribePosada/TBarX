@@ -1296,6 +1296,26 @@ FORM: Operate; a persistent two-column settings shell replaces the former single
                                         </Grid>
                                     </StackPanel>
                                 </Border>
+                                <Border Style="{StaticResource CardStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock Text="Sincronizar con modales y ventanas"
+                                                       Style="{StaticResource RowTitleStyle}" />
+                                            <TextBlock Text="Aplica el borde iluminado a Inicio, vistas previas y panel de control (Wi-Fi). El aura queda solo en el dock."
+                                                       Style="{StaticResource RowDescriptionStyle}" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="SyncLightingToModalsToggle"
+                                                  Grid.Column="1"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  Checked="SyncLightingToModalsToggle_Changed"
+                                                  Unchecked="SyncLightingToModalsToggle_Changed"
+                                                  AutomationProperties.Name="Sincronizar con modales y ventanas" />
+                                    </Grid>
+                                </Border>
                             </StackPanel>
 
                             <StackPanel x:Name="AppearancePage" Visibility="Collapsed">

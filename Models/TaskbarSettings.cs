@@ -77,6 +77,7 @@ public sealed class TaskbarSettings
     public int StartMenuHeight { get; set; } = 540;
 
     public bool EnableBorderGlow { get; set; } = false;
+    public bool SyncLightingToModals { get; set; }
     public bool BorderRgbMode { get; set; } = true;
     public string BorderStaticColorHex { get; set; } = "#3B82F6";
     public double BorderThicknessPx { get; set; } = 1.5;

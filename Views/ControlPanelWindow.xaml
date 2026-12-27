@@ -60,7 +60,8 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <Border Background="{DynamicResource SurfacePanelBrush}"
+    <Border x:Name="ControlPanelBorder"
+            Background="{DynamicResource SurfacePanelBrush}"
             BorderBrush="{DynamicResource SurfaceBorderBrush}"
             BorderThickness="1"
             CornerRadius="{DynamicResource PanelCornerRadius}"

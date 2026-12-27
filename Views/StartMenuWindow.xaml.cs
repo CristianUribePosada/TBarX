@@ -74,6 +74,12 @@ public partial class StartMenuWindow : Window
         PowerButtonsPanel.Visibility = settings.ShowPowerButtonsInStart
             ? Visibility.Visible
             : Visibility.Collapsed;
+        BorderLightingService.ApplyModalBorder(
+            MenuBorder,
+            settings,
+            TryFindResource("SurfaceBorderBrush") as Brush
+                ?? new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x38)),
+            Color.FromRgb(0x32, 0x32, 0x38));
 
         if (!settings.ShowPinnedAppsInStart)
         {

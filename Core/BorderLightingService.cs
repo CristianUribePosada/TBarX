@@ -21,62 +21,138 @@ public static class BorderLightingService
         Color.FromRgb(0x3B, 0x82, 0xF6)
     ];
 
-    public static void ApplyBorder(Border border, TaskbarSettings settings, Color normalBorderColor)
+    private static LinearGradientBrush? _rgbBorderBrush;
+    private static SolidColorBrush? _rgbAuraBrush;
+    private static SolidColorBrush? _staticBorderBrush;
+    private static SolidColorBrush? _staticAuraBrush;
+    private static double _rgbBorderSpeed = double.NaN;
+    private static double _rgbAuraSpeed = double.NaN;
+    private static string? _staticBorderColor;
+    private static string? _staticAuraColor;
+
+    public static Brush CurrentBorderBrush { get; private set; } = Brushes.Transparent;
+    public static Brush CurrentAuraBrush { get; private set; } = Brushes.Transparent;
+    public static double AuraIntensity { get; private set; } = 18;
+
+    public static void ApplyBorder(
+        Border border,
+        TaskbarSettings settings,
+        Color normalBorderColor,
+        bool enabled = true)
     {
         ArgumentNullException.ThrowIfNull(border);
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (!settings.EnableBorderGlow)
+        if (!enabled || !settings.EnableBorderGlow)
         {
             border.BorderBrush = new SolidColorBrush(normalBorderColor);
             border.BorderThickness = new Thickness(1);
+            return;
+        }
+
+        border.BorderThickness = new Thickness(Math.Clamp(settings.BorderThicknessPx, 1, 4));
+        border.BorderBrush = GetBorderBrush(settings);
+    }
+
+    public static void ApplyModalBorder(
+        Border border,
+        TaskbarSettings settings,
+        Brush neutralBorderBrush,
+        Color neutralBorderColor)
+    {
+        ArgumentNullException.ThrowIfNull(border);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(neutralBorderBrush);
+
+        if (settings.SyncLightingToModals && settings.EnableBorderGlow)
+        {
+            ApplyBorder(border, settings, neutralBorderColor);
         }
         else
         {
-            border.BorderThickness = new Thickness(Math.Clamp(settings.BorderThicknessPx, 1, 4));
-            border.BorderBrush = settings.BorderRgbMode
-                ? CreateRgbBrush(settings.RgbSpeed)
-                : new SolidColorBrush(ParseHexColor(settings.BorderStaticColorHex));
+            border.BorderBrush = neutralBorderBrush;
+            border.BorderThickness = new Thickness(1);
         }
-
+        border.Margin = new Thickness(0);
     }
 
-    public static void ApplyAura(Border border, TaskbarSettings settings)
+    public static void ApplyAura(Border border, TaskbarSettings settings, bool enabled = true)
     {
         ArgumentNullException.ThrowIfNull(border);
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (!settings.EnableAuraShadow)
+        AuraIntensity = Math.Clamp(settings.AuraIntensity, 8, 40);
+        if (!enabled || !settings.EnableAuraShadow)
         {
             border.Effect = null;
             return;
         }
 
-        double intensity = Math.Clamp(settings.AuraIntensity, 8, 40);
         border.Effect = new BlurEffect
         {
-            Radius = intensity,
+            Radius = AuraIntensity,
             KernelType = KernelType.Gaussian,
             RenderingBias = RenderingBias.Performance
         };
     }
 
-    public static SolidColorBrush CreateAuraBrush(TaskbarSettings settings)
+    public static Brush GetBorderBrush(TaskbarSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (settings.BorderRgbMode)
+        {
+            if (_rgbBorderBrush is null || _rgbBorderSpeed != settings.RgbSpeed)
+            {
+                _rgbBorderSpeed = settings.RgbSpeed;
+                _rgbBorderBrush = CreateRgbBrush(settings.RgbSpeed);
+            }
+
+            return CurrentBorderBrush = _rgbBorderBrush;
+        }
+
+        if (_staticBorderBrush is null ||
+            !string.Equals(_staticBorderColor, settings.BorderStaticColorHex, StringComparison.OrdinalIgnoreCase))
+        {
+            _staticBorderColor = settings.BorderStaticColorHex;
+            _staticBorderBrush = new SolidColorBrush(ParseHexColor(settings.BorderStaticColorHex));
+        }
+
+        return CurrentBorderBrush = _staticBorderBrush;
+    }
+
+    public static Brush GetAuraBrush(TaskbarSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
         bool followsRgb = settings.BorderRgbMode && settings.AuraFollowsRgb;
-        var brush = new SolidColorBrush(followsRgb
-            ? RgbColors[0]
-            : ParseHexColor(settings.AuraColorHex));
-
         if (followsRgb)
         {
-            brush.BeginAnimation(SolidColorBrush.ColorProperty, CreateRgbColorAnimation(settings.RgbSpeed));
+            if (_rgbAuraBrush is null || _rgbAuraSpeed != settings.RgbSpeed)
+            {
+                _rgbAuraSpeed = settings.RgbSpeed;
+                _rgbAuraBrush = new SolidColorBrush(RgbColors[0]);
+                _rgbAuraBrush.BeginAnimation(
+                    SolidColorBrush.ColorProperty,
+                    CreateRgbColorAnimation(settings.RgbSpeed));
+            }
+
+            return CurrentAuraBrush = _rgbAuraBrush;
         }
 
-        return brush;
+        if (_staticAuraBrush is null ||
+            !string.Equals(_staticAuraColor, settings.AuraColorHex, StringComparison.OrdinalIgnoreCase))
+        {
+            _staticAuraColor = settings.AuraColorHex;
+            _staticAuraBrush = new SolidColorBrush(ParseHexColor(settings.AuraColorHex));
+        }
+
+        return CurrentAuraBrush = _staticAuraBrush;
     }
+
+    public static SolidColorBrush CreateAuraBrush(TaskbarSettings settings)
+        => GetAuraBrush(settings) as SolidColorBrush
+           ?? throw new InvalidOperationException("El pincel del aura debe ser un SolidColorBrush.");
 
     public static bool TryParseHexColor(string? value, out Color color)
     {

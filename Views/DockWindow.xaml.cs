@@ -451,6 +451,11 @@ public partial class DockWindow : Window
     {
         ArgumentNullException.ThrowIfNull(settings);
         _windowPreviewPopup?.SetMaxPreviewWidth(settings.WindowPreviewWidth);
+        _windowPreviewPopup?.ApplyBorderSettings(settings);
+        _controlPanelWindow?.ApplySettings(settings);
+        ApplyPopupBorder(RunningAppsPopupBorder, settings);
+        ApplyPopupBorder(NetworkPopupBorder, settings);
+        ApplyPopupBorder(PowerPopupBorder, settings);
         if (!settings.EnableWindowPreviews)
         {
             HideWindowPreview();
@@ -551,9 +556,23 @@ public partial class DockWindow : Window
         }
     }
 
+    private void ApplyPopupBorder(Border border, TaskbarSettings settings)
+    {
+        BorderLightingService.ApplyModalBorder(
+            border,
+            settings,
+            TryFindResource("SurfaceBorderBrush") as Brush
+                ?? new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x38)),
+            Color.FromRgb(0x32, 0x32, 0x38));
+    }
+
     public void UpdateWindowPreviewWidth(double width)
     {
         _windowPreviewPopup?.SetMaxPreviewWidth(width);
+        if (_windowPreviewPopup?.IsVisible == true && _previewTargetButton != null)
+        {
+            PositionWindowPreview(_previewTargetButton, _windowPreviewPopup);
+        }
     }
 
     private void RepositionAtBottomCenter()
@@ -782,7 +801,7 @@ public partial class DockWindow : Window
         }
 
         _controlPanelWindow = null;
-        var window = new ControlPanelWindow(_openSettingsAction, this);
+        var window = new ControlPanelWindow(_openSettingsAction, this, _settings);
         _controlPanelWindow = window;
         window.IsVisibleChanged += DockOverlay_IsVisibleChanged;
         _autoHideTimer.Stop();
@@ -820,7 +839,7 @@ public partial class DockWindow : Window
 
     private static CustomPopupPlacement[] PlacePopupAboveDock(Size popupSize, Size targetSize, Point offset)
     {
-        const double gap = 12;
+        const double gap = 6;
         return
         [
             new CustomPopupPlacement(
@@ -3039,6 +3058,7 @@ public partial class DockWindow : Window
         if (ReferenceEquals(_previewTargetButton, button) && _windowPreviewPopup?.IsVisible == true)
         {
             _previewHideTimer.Stop();
+            _windowPreviewPopup.CancelHideAnimation();
             return;
         }
 
@@ -3090,6 +3110,7 @@ public partial class DockWindow : Window
             item.Icon,
             _settings.WindowPreviewWidth,
             handle => ActivatePreviewWindow(handle, item));
+        popup.ApplyBorderSettings(_settings);
         popup.MouseEnter += WindowPreviewPopup_MouseEnter;
         popup.MouseLeave += WindowPreviewPopup_MouseLeave;
         popup.Closed += WindowPreviewPopup_Closed;

@@ -596,7 +596,8 @@
                AllowsTransparency="True"
                PopupAnimation="Fade"
                Closed="RunningAppsPopup_Closed">
-            <Border Width="320"
+            <Border x:Name="RunningAppsPopupBorder"
+                    Width="320"
                     MaxHeight="390"
                     TextElement.FontFamily="{DynamicResource AppFontFamily}"
                     Background="{DynamicResource SurfacePanelBrush}"
@@ -687,7 +688,8 @@
                AllowsTransparency="True"
                PopupAnimation="Fade"
                Closed="NetworkPopup_Closed">
-            <Border Width="320"
+            <Border x:Name="NetworkPopupBorder"
+                    Width="320"
                     MaxHeight="520"
                     TextElement.FontFamily="{DynamicResource AppFontFamily}"
                     Background="{DynamicResource SurfacePanelBrush}"
@@ -855,7 +857,8 @@
                AllowsTransparency="True"
                PopupAnimation="Fade"
                Closed="PowerPopup_Closed">
-            <Border Width="270"
+            <Border x:Name="PowerPopupBorder"
+                    Width="270"
                     TextElement.FontFamily="{DynamicResource AppFontFamily}"
                     Background="{DynamicResource SurfacePanelBrush}"
                     BorderBrush="{DynamicResource SurfaceBorderBrush}"

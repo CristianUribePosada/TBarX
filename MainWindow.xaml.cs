@@ -272,6 +272,7 @@ public partial class MainWindow : Window
             AuraColorHexTextBox.Text = _settings.AuraColorHex;
             AuraIntensitySlider.Value = _settings.AuraIntensity;
             AuraIntensityValueText.Text = $"{_settings.AuraIntensity:0} px";
+            SyncLightingToModalsToggle.IsChecked = _settings.SyncLightingToModals;
             SetSwatchSelection(GetBorderColorSwatches(), _settings.BorderStaticColorHex);
             SetSwatchSelection(GetAuraColorSwatches(), _settings.AuraColorHex);
             UpdateLightingControlVisibility();
@@ -633,6 +634,19 @@ public partial class MainWindow : Window
         _settings.AuraIntensity = e.NewValue;
         AuraIntensityValueText.Text = $"{e.NewValue:0} px";
         ApplyLightingChanges($"Intensidad del aura: {e.NewValue:0} px.");
+    }
+
+    private void SyncLightingToModalsToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isUpdatingUi)
+        {
+            return;
+        }
+
+        _settings.SyncLightingToModals = SyncLightingToModalsToggle.IsChecked == true;
+        ApplyLightingChanges(_settings.SyncLightingToModals
+            ? "Iluminación sincronizada con modales y ventanas."
+            : "Iluminación de modales desactivada.");
     }
 
     private void SectionNavigation_Click(object sender, RoutedEventArgs e)
@@ -1630,6 +1644,7 @@ public partial class MainWindow : Window
         _settings.FontFamilyName = imported.FontFamilyName;
         _settings.DockAppOrder = [.. imported.DockAppOrder];
         _settings.EnableBorderGlow = imported.EnableBorderGlow;
+        _settings.SyncLightingToModals = imported.SyncLightingToModals;
         _settings.BorderRgbMode = imported.BorderRgbMode;
         _settings.BorderStaticColorHex = imported.BorderStaticColorHex;
         _settings.BorderThicknessPx = imported.BorderThicknessPx;
