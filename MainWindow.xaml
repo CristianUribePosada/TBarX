@@ -601,6 +601,19 @@ FORM: Operate; a persistent two-column settings shell replaces the former single
                                 <TextBlock Grid.Column="1" Text="Área de estado" FontSize="12" VerticalAlignment="Center" />
                             </Grid>
                         </Button>
+                        <Button x:Name="NavStatusBackground"
+                                Tag="StatusBackground"
+                                Style="{StaticResource NavigationButtonStyle}"
+                                Click="SectionNavigation_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE91B;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Fondo de estado" FontSize="12" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
                         <Button x:Name="NavAbout"
                                 Tag="About"
                                 Style="{StaticResource NavigationButtonStyle}"
@@ -1850,6 +1863,151 @@ FORM: Operate; a persistent two-column settings shell replaces the former single
                                                       Unchecked="StatusElementToggle_Changed"
                                                       AutomationProperties.Name="Mostrar acceso a notificaciones" />
                                         </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel x:Name="StatusBackgroundPage" Visibility="Collapsed">
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Vista previa" Style="{StaticResource SectionHeadingStyle}" />
+                                        <Border Background="#09090B"
+                                                BorderBrush="{StaticResource BorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                HorizontalAlignment="Center"
+                                                ClipToBounds="True">
+                                            <Grid x:Name="StatusAreaSettingsPreviewFrame"
+                                                  Width="520"
+                                                  Height="104"
+                                                  Background="#101216"
+                                                  ClipToBounds="True"
+                                                  SizeChanged="StatusAreaSettingsPreviewFrame_SizeChanged">
+                                                <Canvas x:Name="StatusAreaSettingsPreviewCanvas"
+                                                        Panel.ZIndex="0"
+                                                        IsHitTestVisible="False">
+                                                    <Image x:Name="StatusAreaSettingsPreviewImage"
+                                                           Stretch="Fill"
+                                                           Visibility="Collapsed"
+                                                           IsHitTestVisible="False" />
+                                                    <MediaElement x:Name="StatusAreaSettingsPreviewVideo"
+                                                                  Stretch="Fill"
+                                                                  LoadedBehavior="Manual"
+                                                                  UnloadedBehavior="Stop"
+                                                                  IsMuted="True"
+                                                                  Visibility="Collapsed"
+                                                                  IsHitTestVisible="False" />
+                                                </Canvas>
+                                                <Grid x:Name="StatusAreaSettingsPreviewEdgeFadeLayer"
+                                                      Panel.ZIndex="1"
+                                                      Visibility="Collapsed"
+                                                      IsHitTestVisible="False" />
+                                                <Rectangle x:Name="StatusAreaSettingsPreviewDimLayer"
+                                                           Fill="#000000"
+                                                           Panel.ZIndex="2"
+                                                           Visibility="Collapsed"
+                                                           IsHitTestVisible="False" />
+                                                <Rectangle x:Name="StatusAreaSettingsPreviewShadowLayer"
+                                                           Panel.ZIndex="3"
+                                                           Visibility="Collapsed"
+                                                           IsHitTestVisible="False">
+                                                    <Rectangle.Fill>
+                                                        <RadialGradientBrush Center="0.5,0.5"
+                                                                             GradientOrigin="0.5,0.5"
+                                                                             RadiusX="0.72"
+                                                                             RadiusY="0.95">
+                                                            <GradientStop Color="#00000000" Offset="0.35" />
+                                                            <GradientStop Color="#E6000000" Offset="1" />
+                                                        </RadialGradientBrush>
+                                                    </Rectangle.Fill>
+                                                </Rectangle>
+                                                <Viewbox x:Name="StatusAreaSettingsPreviewContent"
+                                                         Stretch="Fill"
+                                                         ClipToBounds="True"
+                                                         Panel.ZIndex="4"
+                                                         IsHitTestVisible="False" />
+                                            </Grid>
+                                        </Border>
+                                        <TextBlock Text="La franja refleja los accesos y el reloj del Dock."
+                                                   Style="{StaticResource RowDescriptionStyle}"
+                                                   Margin="0,10,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock Text="Activar fondo en área de estado" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,5" />
+                                            <TextBlock Text="Personaliza la cápsula derecha del Dock sin cambiar su tamaño."
+                                                       Style="{StaticResource RowDescriptionStyle}"
+                                                       Margin="0" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="StatusAreaBackgroundEnabledToggle"
+                                                  Grid.Column="1"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  Checked="StatusAreaBackgroundEnabledToggle_Changed"
+                                                  Unchecked="StatusAreaBackgroundEnabledToggle_Changed"
+                                                  AutomationProperties.Name="Activar fondo en área de estado" />
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock Text="Integrar bordes con la barra" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,5" />
+                                            <TextBlock Text="Desvanece suavemente los bordes del fondo hacia el color actual del dock."
+                                                       Style="{StaticResource RowDescriptionStyle}"
+                                                       Margin="0" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="StatusAreaBackgroundEdgeFadeEnabledToggle"
+                                                  Grid.Column="1"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  Checked="StatusAreaBackgroundEdgeFadeEnabledToggle_Changed"
+                                                  Unchecked="StatusAreaBackgroundEdgeFadeEnabledToggle_Changed"
+                                                  AutomationProperties.Name="Integrar bordes con la barra" />
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Imagen, GIF o video" Style="{StaticResource SectionHeadingStyle}" />
+                                        <TextBlock x:Name="StatusAreaBackgroundPathText"
+                                                   Text="No hay ningún fondo seleccionado."
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   FontSize="11.5"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,14" />
+                                        <WrapPanel>
+                                            <Button Content="Seleccionar imagen / GIF / video..."
+                                                    Style="{StaticResource ActionButtonStyle}"
+                                                    Click="SelectStatusAreaBackgroundButton_Click"
+                                                    Margin="0,0,8,8" />
+                                            <Button x:Name="EditStatusAreaBackgroundButton"
+                                                    Content="Editar ajuste actual"
+                                                    Style="{StaticResource ActionButtonStyle}"
+                                                    Click="EditStatusAreaBackgroundButton_Click"
+                                                    IsEnabled="False"
+                                                    Margin="0,0,8,8" />
+                                            <Button x:Name="RemoveStatusAreaBackgroundButton"
+                                                    Content="Quitar fondo"
+                                                    Style="{StaticResource DangerButtonStyle}"
+                                                    Click="RemoveStatusAreaBackgroundButton_Click"
+                                                    IsEnabled="False"
+                                                    Margin="0,0,0,8" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Ajustar encuadre y legibilidad" Style="{StaticResource SectionHeadingStyle}" />
+                                        <TextBlock Text="La vista previa muestra el fondo con los accesos de estado superpuestos. Los cambios se aplican al Dock únicamente al pulsar “Aplicar a la barra”."
+                                                   Style="{StaticResource RowDescriptionStyle}"
+                                                   Margin="0" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

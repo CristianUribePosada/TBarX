@@ -41,6 +41,9 @@ public partial class MainWindow : Window
     };
 
     private DockWindow? _dockWindow;
+    private StatusAreaBackgroundMediaController? _statusAreaSettingsPreviewMedia;
+    private StatusAreaPreviewContent? _statusAreaSettingsPreviewIcons;
+    private StatusAreaEdgeFadeLayer? _statusAreaSettingsPreviewEdgeFade;
     private KeyboardHookService? _keyboardHookService;
     private bool _isCleanedUp;
     private bool _isExplicitExit;
@@ -55,6 +58,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _settings = _storageService.Load();
+        InitializeStatusAreaSettingsPreview();
         _installedFontFamilies = Fonts.SystemFontFamilies
             .OrderBy(font => font.Source, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -146,6 +150,7 @@ public partial class MainWindow : Window
         try
         {
             RunCleanupStep("Flush pending settings", _storageService.FlushPendingSave);
+            RunCleanupStep("Dispose status background preview", DisposeStatusAreaSettingsPreview);
             RunCleanupStep("Remove keyboard hook", () =>
             {
                 _keyboardHookService?.Dispose();
@@ -254,6 +259,9 @@ public partial class MainWindow : Window
             NotificationsToggle.IsChecked = _settings.ShowNotifications;
             Clock24HourRadio.IsChecked = _settings.Use24HourClock;
             Clock12HourRadio.IsChecked = !_settings.Use24HourClock;
+            StatusAreaBackgroundEnabledToggle.IsChecked = _settings.StatusAreaBackgroundEnabled;
+            StatusAreaBackgroundEdgeFadeEnabledToggle.IsChecked = _settings.StatusAreaBackgroundEdgeFadeEnabled;
+            UpdateStatusAreaBackgroundFileState();
             AutoHideDockToggle.IsChecked = _settings.AutoHideDock;
             WindowPreviewsToggle.IsChecked = _settings.EnableWindowPreviews;
             WindowPreviewWidthSlider.Value = _settings.WindowPreviewWidth;
@@ -290,6 +298,7 @@ public partial class MainWindow : Window
                 ? Visibility.Collapsed
                 : Visibility.Visible;
             RefreshDockPreview();
+            UpdateStatusAreaSettingsPreview();
         }
         finally
         {
@@ -311,7 +320,9 @@ public partial class MainWindow : Window
         LightingPage.Visibility = section == "Lighting" ? Visibility.Visible : Visibility.Collapsed;
         HomePage.Visibility = section == "Home" ? Visibility.Visible : Visibility.Collapsed;
         StatusPage.Visibility = section == "Status" ? Visibility.Visible : Visibility.Collapsed;
+        StatusBackgroundPage.Visibility = section == "StatusBackground" ? Visibility.Visible : Visibility.Collapsed;
         AboutPage.Visibility = section == "About" ? Visibility.Visible : Visibility.Collapsed;
+        UpdateStatusAreaSettingsPreview();
 
         (PageTitleText.Text, PageDescriptionText.Text) = section switch
         {
@@ -319,6 +330,7 @@ public partial class MainWindow : Window
             "Lighting" => ("Iluminación", "Personaliza el borde RGB y el aura luminosa del dock."),
             "Home" => ("Inicio y búsqueda", "Abre el menú integrado y encuentra aplicaciones y archivos."),
             "Status" => ("Área de estado", "Decide qué accesos y separadores aparecen en el Dock."),
+            "StatusBackground" => ("Fondo de estado", "Personaliza el fondo de la cápsula derecha del Dock."),
             "About" => ("Acerca de y respaldo", "Consulta la versión, restaura ajustes o administra una copia JSON."),
             _ => ("Dock", "Ajusta la forma y el comportamiento del dock flotante.")
         };
@@ -737,6 +749,7 @@ public partial class MainWindow : Window
                 "Lighting" => "iluminacion rgb borde iluminado arcoiris color fijo aura sombra luminosa velocidad grosor intensidad",
                 "Home" => "inicio busqueda menu aplicaciones archivos vista previa",
                 "Status" => "area estado boton inicio separadores reloj wifi bateria notificaciones",
+                "StatusBackground" => "fondo area estado imagen gif video oscurecimiento sombra zoom posicion encuadre",
                 "About" => "acerca respaldo version restaurar valores exportar importar json",
                 _ => string.Empty
             };
@@ -747,6 +760,7 @@ public partial class MainWindow : Window
                 "Lighting" => "iluminacion",
                 "Home" => "inicio y busqueda",
                 "Status" => "area de estado",
+                "StatusBackground" => "fondo de estado",
                 "About" => "acerca de y respaldo",
                 _ => string.Empty
             };
@@ -911,6 +925,8 @@ public partial class MainWindow : Window
     {
         ApplySharedPanelTheme();
         _dockWindow?.ApplySettings(_settings);
+        _statusAreaSettingsPreviewIcons?.Refresh();
+        UpdateStatusAreaSettingsPreview();
     }
 
     private void StartMenuToggle_Changed(object sender, RoutedEventArgs e)
@@ -1501,6 +1517,264 @@ public partial class MainWindow : Window
         StatusTextBlock.Text = $"{label}: {(isVisible ? "visible" : "oculto")}";
     }
 
+    private void StatusAreaBackgroundEnabledToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isUpdatingUi)
+        {
+            return;
+        }
+
+        _settings.StatusAreaBackgroundEnabled = StatusAreaBackgroundEnabledToggle.IsChecked == true;
+        SyncDockIfActive();
+        _storageService.ScheduleSave(_settings);
+        StatusTextBlock.Text = _settings.StatusAreaBackgroundEnabled
+            ? "Fondo del área de estado activado."
+            : "Fondo del área de estado desactivado.";
+    }
+
+    private void StatusAreaBackgroundEdgeFadeEnabledToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isUpdatingUi)
+        {
+            return;
+        }
+
+        _settings.StatusAreaBackgroundEdgeFadeEnabled =
+            StatusAreaBackgroundEdgeFadeEnabledToggle.IsChecked == true;
+        SyncDockIfActive();
+        _storageService.ScheduleSave(_settings);
+        StatusTextBlock.Text = _settings.StatusAreaBackgroundEdgeFadeEnabled
+            ? "Integración de bordes activada."
+            : "Integración de bordes desactivada.";
+    }
+
+    private void SelectStatusAreaBackgroundButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Seleccionar fondo del área de estado",
+            Filter = "Imagen, GIF o video|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.mp4;*.mov|Todos los archivos|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            OpenStatusAreaBackgroundEditor(dialog.FileName);
+        }
+    }
+
+    private void EditStatusAreaBackgroundButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (File.Exists(_settings.StatusAreaBackgroundPath))
+        {
+            OpenStatusAreaBackgroundEditor(_settings.StatusAreaBackgroundPath);
+        }
+    }
+
+    private void RemoveStatusAreaBackgroundButton_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.StatusAreaBackgroundEnabled = false;
+        _settings.StatusAreaBackgroundPath = string.Empty;
+        StatusAreaBackgroundEnabledToggle.IsChecked = false;
+        UpdateStatusAreaBackgroundFileState();
+        SyncDockIfActive();
+        _storageService.ScheduleSave(_settings);
+        StatusTextBlock.Text = "Fondo del área de estado quitado.";
+    }
+
+    private void OpenStatusAreaBackgroundEditor(string path)
+    {
+        var editor = new StatusAreaBackgroundEditorWindow(path, _settings, ApplyStatusAreaBackgroundAsync)
+        {
+            Owner = this
+        };
+        editor.ShowDialog();
+    }
+
+    private async Task ApplyStatusAreaBackgroundAsync(StatusAreaBackgroundEditorWindow editor)
+    {
+        _storageService.FlushPendingSave();
+        bool previousEnabled = _settings.StatusAreaBackgroundEnabled;
+        string previousPath = _settings.StatusAreaBackgroundPath;
+        double previousDimOpacity = _settings.StatusAreaBackgroundDimOpacity;
+        double previousShadowOpacity = _settings.StatusAreaBackgroundShadowOpacity;
+        double previousScale = _settings.StatusAreaBackgroundScale;
+        double previousOffsetX = _settings.StatusAreaBackgroundOffsetX;
+        double previousOffsetY = _settings.StatusAreaBackgroundOffsetY;
+        bool previousEdgeFadeEnabled = _settings.StatusAreaBackgroundEdgeFadeEnabled;
+
+        _settings.StatusAreaBackgroundEnabled = true;
+        _settings.StatusAreaBackgroundPath = editor.BackgroundPath;
+        _settings.StatusAreaBackgroundDimOpacity = editor.DimOpacity;
+        _settings.StatusAreaBackgroundShadowOpacity = editor.ShadowOpacity;
+        _settings.StatusAreaBackgroundScale = editor.Scale;
+        _settings.StatusAreaBackgroundOffsetX = editor.OffsetX;
+        _settings.StatusAreaBackgroundOffsetY = editor.OffsetY;
+        _settings.StatusAreaBackgroundEdgeFadeEnabled = editor.EdgeFadeEnabled;
+
+        bool saved = await Task.Run(() => _storageService.SaveNow(_settings));
+        if (!saved)
+        {
+            _settings.StatusAreaBackgroundEnabled = previousEnabled;
+            _settings.StatusAreaBackgroundPath = previousPath;
+            _settings.StatusAreaBackgroundDimOpacity = previousDimOpacity;
+            _settings.StatusAreaBackgroundShadowOpacity = previousShadowOpacity;
+            _settings.StatusAreaBackgroundScale = previousScale;
+            _settings.StatusAreaBackgroundOffsetX = previousOffsetX;
+            _settings.StatusAreaBackgroundOffsetY = previousOffsetY;
+            _settings.StatusAreaBackgroundEdgeFadeEnabled = previousEdgeFadeEnabled;
+            throw new IOException("No se pudo guardar la configuración en el archivo JSON.");
+        }
+
+        StatusAreaBackgroundEnabledToggle.IsChecked = true;
+        StatusAreaBackgroundEdgeFadeEnabledToggle.IsChecked = _settings.StatusAreaBackgroundEdgeFadeEnabled;
+        UpdateStatusAreaBackgroundFileState();
+        SyncDockIfActive();
+        StatusTextBlock.Text = "Fondo aplicado al área de estado.";
+    }
+
+    private void InitializeStatusAreaSettingsPreview()
+    {
+        _statusAreaSettingsPreviewMedia = new StatusAreaBackgroundMediaController(
+            StatusAreaSettingsPreviewImage,
+            StatusAreaSettingsPreviewVideo);
+        _statusAreaSettingsPreviewMedia.SourceFailed += StatusAreaSettingsPreviewMedia_SourceFailed;
+        StatusAreaSettingsPreviewVideo.MediaOpened += StatusAreaSettingsPreviewVideo_MediaOpened;
+
+        _statusAreaSettingsPreviewIcons = new StatusAreaPreviewContent(_settings);
+        StatusAreaSettingsPreviewContent.Child = _statusAreaSettingsPreviewIcons;
+        _statusAreaSettingsPreviewEdgeFade = new StatusAreaEdgeFadeLayer();
+        _statusAreaSettingsPreviewEdgeFade.SetDockBackgroundBrush(DockWindow.CreateDockBackgroundBrush(_settings));
+        StatusAreaSettingsPreviewEdgeFadeLayer.Children.Add(_statusAreaSettingsPreviewEdgeFade);
+    }
+
+    private void DisposeStatusAreaSettingsPreview()
+    {
+        if (_statusAreaSettingsPreviewMedia is not null)
+        {
+            _statusAreaSettingsPreviewMedia.SourceFailed -= StatusAreaSettingsPreviewMedia_SourceFailed;
+            StatusAreaSettingsPreviewVideo.MediaOpened -= StatusAreaSettingsPreviewVideo_MediaOpened;
+            _statusAreaSettingsPreviewMedia.Dispose();
+            _statusAreaSettingsPreviewMedia = null;
+        }
+
+        _statusAreaSettingsPreviewIcons?.Dispose();
+        _statusAreaSettingsPreviewIcons = null;
+        _statusAreaSettingsPreviewEdgeFade = null;
+    }
+
+    private void UpdateStatusAreaSettingsPreview()
+    {
+        _statusAreaSettingsPreviewIcons?.Refresh();
+        _statusAreaSettingsPreviewEdgeFade?.SetDockBackgroundBrush(DockWindow.CreateDockBackgroundBrush(_settings));
+        if (_statusAreaSettingsPreviewMedia is null)
+        {
+            return;
+        }
+
+        if (StatusBackgroundPage.Visibility != Visibility.Visible ||
+            !_settings.StatusAreaBackgroundEnabled ||
+            string.IsNullOrWhiteSpace(_settings.StatusAreaBackgroundPath) ||
+            !File.Exists(_settings.StatusAreaBackgroundPath))
+        {
+            _statusAreaSettingsPreviewMedia.Stop();
+            StatusAreaSettingsPreviewEdgeFadeLayer.Visibility = Visibility.Collapsed;
+            StatusAreaSettingsPreviewDimLayer.Visibility = Visibility.Collapsed;
+            StatusAreaSettingsPreviewShadowLayer.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (!_statusAreaSettingsPreviewMedia.SetSource(_settings.StatusAreaBackgroundPath))
+        {
+            StatusAreaSettingsPreviewEdgeFadeLayer.Visibility = Visibility.Collapsed;
+            StatusAreaSettingsPreviewDimLayer.Visibility = Visibility.Collapsed;
+            StatusAreaSettingsPreviewShadowLayer.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        StatusAreaSettingsPreviewEdgeFadeLayer.Visibility = _settings.StatusAreaBackgroundEdgeFadeEnabled
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        StatusAreaSettingsPreviewDimLayer.Opacity = _settings.StatusAreaBackgroundDimOpacity;
+        StatusAreaSettingsPreviewDimLayer.Visibility = Visibility.Visible;
+        StatusAreaSettingsPreviewShadowLayer.Opacity = _settings.StatusAreaBackgroundShadowOpacity;
+        StatusAreaSettingsPreviewShadowLayer.Visibility = _settings.StatusAreaBackgroundShadowOpacity > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        UpdateStatusAreaSettingsPreviewTransform();
+    }
+
+    private void UpdateStatusAreaSettingsPreviewTransform()
+    {
+        if (_statusAreaSettingsPreviewMedia is null)
+        {
+            return;
+        }
+
+        double sourceWidth = StatusAreaSettingsPreviewFrame.ActualWidth;
+        double sourceHeight = StatusAreaSettingsPreviewFrame.ActualHeight;
+        if (StatusAreaSettingsPreviewVideo.Visibility == Visibility.Visible &&
+            StatusAreaSettingsPreviewVideo.NaturalVideoWidth > 0 &&
+            StatusAreaSettingsPreviewVideo.NaturalVideoHeight > 0)
+        {
+            sourceWidth = StatusAreaSettingsPreviewVideo.NaturalVideoWidth;
+            sourceHeight = StatusAreaSettingsPreviewVideo.NaturalVideoHeight;
+        }
+        else if (StatusAreaSettingsPreviewImage.Source is System.Windows.Media.Imaging.BitmapSource imageSource &&
+                 imageSource.PixelWidth > 0 &&
+                 imageSource.PixelHeight > 0)
+        {
+            sourceWidth = imageSource.PixelWidth;
+            sourceHeight = imageSource.PixelHeight;
+        }
+
+        (double drawWidth, double drawHeight, double maxPanX, double maxPanY) =
+            StatusAreaBackgroundEditorWindow.CalculateImageLayout(
+                StatusAreaSettingsPreviewFrame.ActualWidth,
+                StatusAreaSettingsPreviewFrame.ActualHeight,
+                sourceWidth,
+                sourceHeight,
+                _settings.StatusAreaBackgroundScale);
+        StatusAreaSettingsPreviewImage.Width = drawWidth;
+        StatusAreaSettingsPreviewImage.Height = drawHeight;
+        StatusAreaSettingsPreviewVideo.Width = drawWidth;
+        StatusAreaSettingsPreviewVideo.Height = drawHeight;
+        double left = -maxPanX + (_settings.StatusAreaBackgroundOffsetX * maxPanX);
+        double top = -maxPanY + (_settings.StatusAreaBackgroundOffsetY * maxPanY);
+        Canvas.SetLeft(StatusAreaSettingsPreviewImage, left);
+        Canvas.SetTop(StatusAreaSettingsPreviewImage, top);
+        Canvas.SetLeft(StatusAreaSettingsPreviewVideo, left);
+        Canvas.SetTop(StatusAreaSettingsPreviewVideo, top);
+    }
+
+    private void StatusAreaSettingsPreviewFrame_SizeChanged(object sender, SizeChangedEventArgs e)
+        => UpdateStatusAreaSettingsPreviewTransform();
+
+    private void StatusAreaSettingsPreviewVideo_MediaOpened(object sender, RoutedEventArgs e)
+        => UpdateStatusAreaSettingsPreviewTransform();
+
+    private void StatusAreaSettingsPreviewMedia_SourceFailed(object? sender, EventArgs e)
+    {
+        StatusAreaSettingsPreviewEdgeFadeLayer.Visibility = Visibility.Collapsed;
+        StatusAreaSettingsPreviewDimLayer.Visibility = Visibility.Collapsed;
+        StatusAreaSettingsPreviewShadowLayer.Visibility = Visibility.Collapsed;
+    }
+
+    private void UpdateStatusAreaBackgroundFileState()
+    {
+        string path = _settings.StatusAreaBackgroundPath;
+        bool fileExists = !string.IsNullOrWhiteSpace(path) &&
+                          File.Exists(path) &&
+                          StatusAreaBackgroundMediaController.IsSupportedPath(path);
+        StatusAreaBackgroundPathText.Text = fileExists
+            ? path
+            : string.IsNullOrWhiteSpace(path)
+                ? "No hay ningún fondo seleccionado."
+                : "El archivo seleccionado no está disponible o no es compatible.";
+        EditStatusAreaBackgroundButton.IsEnabled = fileExists;
+        RemoveStatusAreaBackgroundButton.IsEnabled = !string.IsNullOrWhiteSpace(path);
+    }
+
     private void ClockFormat_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || _isUpdatingUi || sender is not RadioButton { IsChecked: true })
@@ -1634,6 +1908,14 @@ public partial class MainWindow : Window
         _settings.ShowBatteryStatus = imported.ShowBatteryStatus;
         _settings.ShowNotifications = imported.ShowNotifications;
         _settings.Use24HourClock = imported.Use24HourClock;
+        _settings.StatusAreaBackgroundEnabled = imported.StatusAreaBackgroundEnabled;
+        _settings.StatusAreaBackgroundPath = imported.StatusAreaBackgroundPath;
+        _settings.StatusAreaBackgroundDimOpacity = imported.StatusAreaBackgroundDimOpacity;
+        _settings.StatusAreaBackgroundShadowOpacity = imported.StatusAreaBackgroundShadowOpacity;
+        _settings.StatusAreaBackgroundScale = imported.StatusAreaBackgroundScale;
+        _settings.StatusAreaBackgroundOffsetX = imported.StatusAreaBackgroundOffsetX;
+        _settings.StatusAreaBackgroundOffsetY = imported.StatusAreaBackgroundOffsetY;
+        _settings.StatusAreaBackgroundEdgeFadeEnabled = imported.StatusAreaBackgroundEdgeFadeEnabled;
         _settings.IsDockModeEnabled = imported.IsDockModeEnabled;
         _settings.AutoHideDock = imported.AutoHideDock;
         _settings.EnableWindowPreviews = imported.EnableWindowPreviews;

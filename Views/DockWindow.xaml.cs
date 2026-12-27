@@ -181,6 +181,8 @@ public partial class DockWindow : Window
     private readonly Action _openSettingsAction;
     private readonly Action _saveSettings;
     private readonly TaskbarSettings _settings;
+    private StatusAreaBackgroundMediaController _statusBackgroundMedia = null!;
+    private readonly StatusAreaEdgeFadeLayer _statusAreaEdgeFadeLayer;
     private readonly PinnedAppsService _pinnedAppsService = new();
     private readonly ObservableCollection<DockAppItem> _apps = [];
     private readonly ObservableCollection<DockAppItem> _runningWindows = [];
@@ -239,6 +241,13 @@ public partial class DockWindow : Window
     public DockWindow(Action openSettingsAction, TaskbarSettings settings, Action saveSettings)
     {
         InitializeComponent();
+        _statusAreaEdgeFadeLayer = new StatusAreaEdgeFadeLayer();
+        StatusAreaBackgroundEdgeFadeLayer.Children.Add(_statusAreaEdgeFadeLayer);
+        _statusBackgroundMedia = new StatusAreaBackgroundMediaController(
+            StatusAreaBackgroundImage,
+            StatusAreaBackgroundVideo);
+        _statusBackgroundMedia.SourceFailed += StatusBackgroundMedia_SourceFailed;
+        StatusAreaBackgroundVideo.MediaOpened += StatusAreaBackgroundVideo_MediaOpened;
         SourceInitialized += DockWindow_SourceInitialized;
         _openSettingsAction = openSettingsAction ?? throw new ArgumentNullException(nameof(openSettingsAction));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -377,6 +386,9 @@ public partial class DockWindow : Window
 
         Closed += (_, _) =>
         {
+            _statusBackgroundMedia.SourceFailed -= StatusBackgroundMedia_SourceFailed;
+            StatusAreaBackgroundVideo.MediaOpened -= StatusAreaBackgroundVideo_MediaOpened;
+            _statusBackgroundMedia.Dispose();
             _previewShowTimer.Stop();
             _previewHideTimer.Stop();
             _windowPreviewPopup?.Close();
@@ -472,29 +484,10 @@ public partial class DockWindow : Window
             : 0;
         DockRootGrid.MinHeight = DockBorder.MinHeight + DockBorder.Margin.Top +
                                  DockBorder.Margin.Bottom + auraPadding;
+        ApplyStatusAreaBackground(settings);
 
-        // Color y opacidad desde ABGR (0xAABBGGRR)
-        uint abgr = settings.GradientColorAbgr;
-        byte a = (byte)((abgr >> 24) & 0xFF);
-        byte b = (byte)((abgr >> 16) & 0xFF);
-        byte g = (byte)((abgr >> 8) & 0xFF);
-        byte r = (byte)(abgr & 0xFF);
-
-        // Ajuste sutil según el modo elegido en el panel
-        switch (settings.StyleMode)
-        {
-            case TaskbarStyleMode.Transparent:
-                a = Math.Min(a, (byte)0x55);
-                break;
-            case TaskbarStyleMode.Blur:
-                a = Math.Clamp(a, (byte)0x66, (byte)0xCC);
-                break;
-            case TaskbarStyleMode.Acrylic:
-                a = Math.Clamp(a, (byte)0x80, (byte)0xE6);
-                break;
-        }
-
-        DockBorder.Background = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        DockBorder.Background = CreateDockBackgroundBrush(settings);
+        _statusAreaEdgeFadeLayer.SetDockBackgroundBrush(DockBorder.Background);
         BorderLightingService.ApplyBorder(DockBorder, settings, Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
         DockBorder.Effect = null;
         AuraLayer.BorderBrush = settings.EnableAuraShadow
@@ -554,6 +547,195 @@ public partial class DockWindow : Window
                 ShowDockAnimated();
             }
         }
+    }
+
+    private void ApplyStatusAreaBackground(TaskbarSettings settings)
+    {
+        bool isActive = settings.StatusAreaBackgroundEnabled &&
+                        _statusBackgroundMedia.SetSource(settings.StatusAreaBackgroundPath);
+        Visibility visibility = isActive ? Visibility.Visible : Visibility.Collapsed;
+        StatusAreaBackgroundDimLayer.Visibility = visibility;
+        StatusAreaBackgroundShadowLayer.Visibility = visibility;
+        StatusAreaBackgroundEdgeFadeLayer.Visibility =
+            isActive && settings.StatusAreaBackgroundEdgeFadeEnabled
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        if (!isActive)
+        {
+            _statusBackgroundMedia.Stop();
+            return;
+        }
+
+        StatusAreaBackgroundDimLayer.Opacity = settings.StatusAreaBackgroundDimOpacity;
+        StatusAreaBackgroundShadowLayer.Opacity = settings.StatusAreaBackgroundShadowOpacity;
+        UpdateStatusAreaClip();
+        UpdateStatusAreaBackgroundTransform();
+    }
+
+    private void StatusAreaGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateStatusAreaClip();
+        UpdateStatusAreaBackgroundTransform();
+    }
+
+    private void UpdateStatusAreaClip()
+    {
+        double width = StatusAreaGrid.ActualWidth;
+        double height = StatusAreaGrid.ActualHeight;
+        if (width <= 0 || height <= 0)
+        {
+            StatusAreaGrid.Clip = null;
+            return;
+        }
+
+        double radius = Math.Clamp(
+            DockBorder.CornerRadius.TopRight,
+            0,
+            Math.Min(width / 2, height / 2));
+        if (radius <= 0)
+        {
+            StatusAreaGrid.Clip = new RectangleGeometry(new Rect(0, 0, width, height));
+            return;
+        }
+
+        var clip = new StreamGeometry();
+        using (StreamGeometryContext context = clip.Open())
+        {
+            context.BeginFigure(new Point(0, 0), isFilled: true, isClosed: true);
+            context.LineTo(new Point(width - radius, 0), isStroked: true, isSmoothJoin: false);
+            context.ArcTo(
+                new Point(width, radius),
+                new Size(radius, radius),
+                0,
+                isLargeArc: false,
+                SweepDirection.Clockwise,
+                isStroked: true,
+                isSmoothJoin: false);
+            context.LineTo(new Point(width, height - radius), isStroked: true, isSmoothJoin: false);
+            context.ArcTo(
+                new Point(width - radius, height),
+                new Size(radius, radius),
+                0,
+                isLargeArc: false,
+                SweepDirection.Clockwise,
+                isStroked: true,
+                isSmoothJoin: false);
+            context.LineTo(new Point(0, height), isStroked: true, isSmoothJoin: false);
+        }
+
+        clip.Freeze();
+        StatusAreaGrid.Clip = clip;
+    }
+
+    private void UpdateStatusAreaBackgroundTransform()
+    {
+        double width = StatusAreaBackgroundViewport.ActualWidth;
+        double height = StatusAreaBackgroundViewport.ActualHeight;
+        (double sourceWidth, double sourceHeight) = GetStatusAreaMediaSize();
+        double scale = _settings.StatusAreaBackgroundScale;
+        (double drawWidth, double drawHeight, double maxPanX, double maxPanY) = CalculateImageLayout(
+            width,
+            height,
+            sourceWidth,
+            sourceHeight,
+            scale);
+        StatusAreaBackgroundImage.Width = drawWidth;
+        StatusAreaBackgroundImage.Height = drawHeight;
+        StatusAreaBackgroundVideo.Width = drawWidth;
+        StatusAreaBackgroundVideo.Height = drawHeight;
+        double left = -maxPanX + (_settings.StatusAreaBackgroundOffsetX * maxPanX);
+        double top = -maxPanY + (_settings.StatusAreaBackgroundOffsetY * maxPanY);
+        Canvas.SetLeft(StatusAreaBackgroundImage, left);
+        Canvas.SetTop(StatusAreaBackgroundImage, top);
+        Canvas.SetLeft(StatusAreaBackgroundVideo, left);
+        Canvas.SetTop(StatusAreaBackgroundVideo, top);
+    }
+
+    private (double Width, double Height) GetStatusAreaMediaSize()
+    {
+        if (StatusAreaBackgroundVideo.Visibility == Visibility.Visible &&
+            StatusAreaBackgroundVideo.NaturalVideoWidth > 0 &&
+            StatusAreaBackgroundVideo.NaturalVideoHeight > 0)
+        {
+            return (
+                StatusAreaBackgroundVideo.NaturalVideoWidth,
+                StatusAreaBackgroundVideo.NaturalVideoHeight);
+        }
+
+        if (StatusAreaBackgroundImage.Source is BitmapSource imageSource &&
+            imageSource.PixelWidth > 0 &&
+            imageSource.PixelHeight > 0)
+        {
+            return (imageSource.PixelWidth, imageSource.PixelHeight);
+        }
+
+        return (StatusAreaBackgroundViewport.ActualWidth, StatusAreaBackgroundViewport.ActualHeight);
+    }
+
+    private static (double Width, double Height, double MaxPanX, double MaxPanY) CalculateImageLayout(
+        double viewportWidth,
+        double viewportHeight,
+        double sourceWidth,
+        double sourceHeight,
+        double zoom)
+    {
+        if (!double.IsFinite(viewportWidth) ||
+            !double.IsFinite(viewportHeight) ||
+            !double.IsFinite(sourceWidth) ||
+            !double.IsFinite(sourceHeight) ||
+            viewportWidth <= 0 ||
+            viewportHeight <= 0 ||
+            sourceWidth <= 0 ||
+            sourceHeight <= 0)
+        {
+            return (viewportWidth, viewportHeight, 0, 0);
+        }
+
+        double baseScale = Math.Max(viewportWidth / sourceWidth, viewportHeight / sourceHeight);
+        double drawWidth = sourceWidth * baseScale * zoom;
+        double drawHeight = sourceHeight * baseScale * zoom;
+        double extraWidth = Math.Max(0, drawWidth - viewportWidth);
+        double extraHeight = Math.Max(0, drawHeight - viewportHeight);
+        return (
+            drawWidth,
+            drawHeight,
+            extraWidth / 2,
+            extraHeight / 2);
+    }
+
+    private void StatusAreaBackgroundVideo_MediaOpened(object sender, RoutedEventArgs e)
+        => UpdateStatusAreaBackgroundTransform();
+
+    private void StatusBackgroundMedia_SourceFailed(object? sender, EventArgs e)
+    {
+        StatusAreaBackgroundDimLayer.Visibility = Visibility.Collapsed;
+        StatusAreaBackgroundShadowLayer.Visibility = Visibility.Collapsed;
+        StatusAreaBackgroundEdgeFadeLayer.Visibility = Visibility.Collapsed;
+    }
+
+    internal static SolidColorBrush CreateDockBackgroundBrush(TaskbarSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        uint abgr = settings.GradientColorAbgr;
+        byte alpha = (byte)((abgr >> 24) & 0xFF);
+        byte blue = (byte)((abgr >> 16) & 0xFF);
+        byte green = (byte)((abgr >> 8) & 0xFF);
+        byte red = (byte)(abgr & 0xFF);
+        switch (settings.StyleMode)
+        {
+            case TaskbarStyleMode.Transparent:
+                alpha = Math.Min(alpha, (byte)0x55);
+                break;
+            case TaskbarStyleMode.Blur:
+                alpha = Math.Clamp(alpha, (byte)0x66, (byte)0xCC);
+                break;
+            case TaskbarStyleMode.Acrylic:
+                alpha = Math.Clamp(alpha, (byte)0x80, (byte)0xE6);
+                break;
+        }
+
+        return new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
     }
 
     private void ApplyPopupBorder(Border border, TaskbarSettings settings)

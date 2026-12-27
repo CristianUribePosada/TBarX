@@ -51,6 +51,14 @@ public sealed class TaskbarSettings
     public bool ShowBatteryStatus { get; set; } = true;
     public bool ShowNotifications { get; set; } = true;
     public bool Use24HourClock { get; set; } = true;
+    public bool StatusAreaBackgroundEnabled { get; set; } = false;
+    public bool StatusAreaBackgroundEdgeFadeEnabled { get; set; } = true;
+    public string StatusAreaBackgroundPath { get; set; } = string.Empty;
+    public double StatusAreaBackgroundDimOpacity { get; set; } = 0.45;
+    public double StatusAreaBackgroundShadowOpacity { get; set; } = 0.35;
+    public double StatusAreaBackgroundScale { get; set; } = 1.0;
+    public double StatusAreaBackgroundOffsetX { get; set; } = 0.0;
+    public double StatusAreaBackgroundOffsetY { get; set; } = 0.0;
     public bool IsDockModeEnabled { get; set; } = true;
     public bool AutoHideDock { get; set; }
     public bool EnableWindowPreviews { get; set; } = true;

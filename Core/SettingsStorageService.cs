@@ -138,6 +138,24 @@ public sealed class SettingsStorageService : IDisposable
         s.MarginTop = Math.Clamp(s.MarginTop, 0, 8);
         s.MarginBottom = Math.Clamp(s.MarginBottom, 0, 8);
         s.StartMenuHeight = Math.Clamp(s.StartMenuHeight, 420, 680);
+        s.StatusAreaBackgroundPath = string.IsNullOrWhiteSpace(s.StatusAreaBackgroundPath)
+            ? string.Empty
+            : s.StatusAreaBackgroundPath.Trim();
+        s.StatusAreaBackgroundDimOpacity = double.IsFinite(s.StatusAreaBackgroundDimOpacity)
+            ? Math.Clamp(s.StatusAreaBackgroundDimOpacity, 0, 0.9)
+            : 0.45;
+        s.StatusAreaBackgroundShadowOpacity = double.IsFinite(s.StatusAreaBackgroundShadowOpacity)
+            ? Math.Clamp(s.StatusAreaBackgroundShadowOpacity, 0, 0.8)
+            : 0.35;
+        s.StatusAreaBackgroundScale = double.IsFinite(s.StatusAreaBackgroundScale)
+            ? Math.Clamp(s.StatusAreaBackgroundScale, 1, 2.5)
+            : 1.0;
+        s.StatusAreaBackgroundOffsetX = double.IsFinite(s.StatusAreaBackgroundOffsetX)
+            ? Math.Clamp(s.StatusAreaBackgroundOffsetX, -1, 1)
+            : 0;
+        s.StatusAreaBackgroundOffsetY = double.IsFinite(s.StatusAreaBackgroundOffsetY)
+            ? Math.Clamp(s.StatusAreaBackgroundOffsetY, -1, 1)
+            : 0;
         s.BorderThicknessPx = Math.Clamp(s.BorderThicknessPx, 1, 4);
         s.RgbSpeed = Math.Clamp(s.RgbSpeed, 0.3, 3.0);
         s.AuraIntensity = Math.Clamp(s.AuraIntensity, 8, 40);
