@@ -146,6 +146,9 @@ public sealed class DockAppItem : INotifyPropertyChanged
 
 public partial class DockWindow : Window
 {
+    private const int WmNcHitTest = 0x0084;
+    private static readonly IntPtr HtTransparent = new(-1);
+
     private sealed record WifiNetworkItem(string Name, int Signal, bool IsSecure)
     {
         public string SignalText => Signal > 0 ? $"{Signal}%" : string.Empty;
@@ -193,6 +196,8 @@ public partial class DockWindow : Window
     private readonly DispatcherTimer _cursorDetectionTimer;
     private readonly DispatcherTimer _networkTimer;
     private readonly DispatcherTimer _startMenuPreloadTimer;
+    private readonly DispatcherTimer _previewShowTimer;
+    private readonly DispatcherTimer _previewHideTimer;
     private readonly uint _currentProcessId;
 
     private FileSystemWatcher? _pinnedWatcher;
@@ -216,9 +221,15 @@ public partial class DockWindow : Window
     private bool _isRefreshingAvailableNetworks;
     private int _networkRefreshVersion;
     private DockAppItem? _draggedItem;
+    private Button? _previewTargetButton;
+    private DockAppItem? _previewTargetItem;
+    private IntPtr _previewTargetHandle;
+    private bool _previewTooltipWasEnabled;
     private Window? _settingsWindow;
+    private WindowPreviewPopup? _windowPreviewPopup;
     private StartMenuWindow? _startMenuWindow;
     private ControlPanelWindow? _controlPanelWindow;
+    private HwndSource? _dockWindowSource;
     private Point _dragStartPoint;
     private double _visibleTop;
     private int _marginBottom = 1;
@@ -228,6 +239,7 @@ public partial class DockWindow : Window
     public DockWindow(Action openSettingsAction, TaskbarSettings settings, Action saveSettings)
     {
         InitializeComponent();
+        SourceInitialized += DockWindow_SourceInitialized;
         _openSettingsAction = openSettingsAction ?? throw new ArgumentNullException(nameof(openSettingsAction));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _saveSettings = saveSettings ?? throw new ArgumentNullException(nameof(saveSettings));
@@ -305,6 +317,18 @@ public partial class DockWindow : Window
         };
         _cursorDetectionTimer.Tick += CheckCursorForAutoHideAndReveal;
 
+        _previewShowTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(300)
+        };
+        _previewShowTimer.Tick += WindowPreviewShowTimer_Tick;
+
+        _previewHideTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(150)
+        };
+        _previewHideTimer.Tick += WindowPreviewHideTimer_Tick;
+
         _networkTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(4)
@@ -353,6 +377,16 @@ public partial class DockWindow : Window
 
         Closed += (_, _) =>
         {
+            _previewShowTimer.Stop();
+            _previewHideTimer.Stop();
+            _windowPreviewPopup?.Close();
+            _windowPreviewPopup = null;
+            if (_dockWindowSource != null)
+            {
+                _dockWindowSource.RemoveHook(DockWindow_WndProc);
+                _dockWindowSource = null;
+            }
+
             if (_settingsWindow != null)
             {
                 _settingsWindow.IsVisibleChanged -= DockOverlay_IsVisibleChanged;
@@ -416,6 +450,12 @@ public partial class DockWindow : Window
     public void ApplySettings(TaskbarSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        _windowPreviewPopup?.SetMaxPreviewWidth(settings.WindowPreviewWidth);
+        if (!settings.EnableWindowPreviews)
+        {
+            HideWindowPreview();
+        }
+
         _startMenuWindow?.ApplySettings(settings);
 
         // Radio de esquinas (cápsula / píldora)
@@ -509,6 +549,11 @@ public partial class DockWindow : Window
                 ShowDockAnimated();
             }
         }
+    }
+
+    public void UpdateWindowPreviewWidth(double width)
+    {
+        _windowPreviewPopup?.SetMaxPreviewWidth(width);
     }
 
     private void RepositionAtBottomCenter()
@@ -915,6 +960,7 @@ public partial class DockWindow : Window
            NetworkPopup.IsOpen ||
            PowerPopup.IsOpen ||
            RunningAppsPopup.IsOpen ||
+           (_windowPreviewPopup?.IsVisible == true) ||
            DockContextMenu.IsOpen ||
            _isContextMenuOpen;
 
@@ -1058,7 +1104,7 @@ public partial class DockWindow : Window
         UpdateFloatingPanelAutoHide();
     }
 
-    private void DockRootGrid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    private void DockBorder_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         DependencyObject? source = e.OriginalSource as DependencyObject;
         if (HasOwnDockContextMenu(source))
@@ -1072,7 +1118,7 @@ public partial class DockWindow : Window
             return;
         }
 
-        DockContextMenu.PlacementTarget = DockRootGrid;
+        DockContextMenu.PlacementTarget = DockBorder;
         DockContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
         DockContextMenu.IsOpen = true;
         e.Handled = true;
@@ -1080,7 +1126,7 @@ public partial class DockWindow : Window
 
     private bool HasOwnDockContextMenu(DependencyObject? source)
     {
-        while (source != null && !ReferenceEquals(source, DockRootGrid))
+        while (source != null && !ReferenceEquals(source, DockBorder))
         {
             if (source is FrameworkElement { ContextMenu: not null } ||
                 source is FrameworkContentElement { ContextMenu: not null })
@@ -1098,7 +1144,7 @@ public partial class DockWindow : Window
 
     private bool ShouldSuppressDockContextMenu(DependencyObject? source)
     {
-        while (source != null && !ReferenceEquals(source, DockRootGrid))
+        while (source != null && !ReferenceEquals(source, DockBorder))
         {
             if (source is ButtonBase button)
             {
@@ -1133,6 +1179,53 @@ public partial class DockWindow : Window
     {
         _isContextMenuOpen = false;
         UpdateFloatingPanelAutoHide();
+    }
+
+    private void DockWindow_SourceInitialized(object? sender, EventArgs e)
+    {
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            _dockWindowSource = source;
+            source.AddHook(DockWindow_WndProc);
+        }
+    }
+
+    private IntPtr DockWindow_WndProc(
+        IntPtr hwnd,
+        int message,
+        IntPtr wParam,
+        IntPtr lParam,
+        ref bool handled)
+    {
+        if (message == WmNcHitTest && !IsCursorWithinDockBorder())
+        {
+            handled = true;
+            return HtTransparent;
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private bool IsCursorWithinDockBorder()
+    {
+        if (!DockBorder.IsLoaded ||
+            !DockBorder.IsVisible ||
+            DockBorder.ActualWidth <= 0 ||
+            DockBorder.ActualHeight <= 0 ||
+            PresentationSource.FromVisual(DockBorder) is not HwndSource ||
+            !Win32Native.GetCursorPos(out Win32Native.POINT cursor))
+        {
+            return false;
+        }
+
+        Point topLeft = DockBorder.PointToScreen(new Point(0, 0));
+        Point bottomRight = DockBorder.PointToScreen(
+            new Point(DockBorder.ActualWidth, DockBorder.ActualHeight));
+
+        return cursor.X >= topLeft.X &&
+               cursor.X < bottomRight.X &&
+               cursor.Y >= topLeft.Y &&
+               cursor.Y < bottomRight.Y;
     }
 
     private void TaskManagerMenuItem_Click(object sender, RoutedEventArgs e)
@@ -2901,12 +2994,20 @@ public partial class DockWindow : Window
 
     private void AnimatedElement_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (!_animateHover || sender is not UIElement element)
+        if (sender is not UIElement element)
         {
             return;
         }
 
-        AnimateScale(GetMutableScaleTransform(element), 1.18, 120);
+        if (_animateHover)
+        {
+            AnimateScale(GetMutableScaleTransform(element), 1.18, 120);
+        }
+
+        if (element is FrameworkElement { Tag: DockAppItem item } button)
+        {
+            StartWindowPreview(button, item);
+        }
     }
 
     private void AnimatedElement_MouseLeave(object sender, MouseEventArgs e)
@@ -2916,7 +3017,191 @@ public partial class DockWindow : Window
             return;
         }
 
-        AnimateScale(GetMutableScaleTransform(element), 1.0, 120);
+        if (_animateHover)
+        {
+            AnimateScale(GetMutableScaleTransform(element), 1.0, 120);
+        }
+
+        if (ReferenceEquals(sender, _previewTargetButton) && _windowPreviewPopup != null)
+        {
+            _previewHideTimer.Stop();
+            _previewHideTimer.Start();
+        }
+    }
+
+    private void StartWindowPreview(FrameworkElement button, DockAppItem item)
+    {
+        if (!_settings.EnableWindowPreviews || !item.IsRunning || _isDragging)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(_previewTargetButton, button) && _windowPreviewPopup?.IsVisible == true)
+        {
+            _previewHideTimer.Stop();
+            return;
+        }
+
+        IntPtr handle = item.Handles.FirstOrDefault(candidate =>
+            candidate != IntPtr.Zero && Win32Native.IsWindow(candidate));
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        _previewShowTimer.Stop();
+        _previewHideTimer.Stop();
+        if (!ReferenceEquals(_previewTargetButton, button))
+        {
+            WindowPreviewPopup? previousPopup = _windowPreviewPopup;
+            _windowPreviewPopup = null;
+            ClearPreviewTarget();
+            previousPopup?.HidePreview();
+        }
+
+        _previewTargetButton = button as Button;
+        _previewTargetItem = item;
+        _previewTargetHandle = handle;
+        if (_previewTargetButton != null)
+        {
+            _previewTooltipWasEnabled = ToolTipService.GetIsEnabled(_previewTargetButton);
+            ToolTipService.SetIsEnabled(_previewTargetButton, false);
+            _previewShowTimer.Start();
+        }
+    }
+
+    private void WindowPreviewShowTimer_Tick(object? sender, EventArgs e)
+    {
+        _previewShowTimer.Stop();
+        if (!_settings.EnableWindowPreviews ||
+            _previewTargetButton is not { IsMouseOver: true } button ||
+            _previewTargetItem is not { IsRunning: true } item ||
+            _previewTargetHandle == IntPtr.Zero ||
+            !Win32Native.IsWindow(_previewTargetHandle))
+        {
+            ClearPreviewTarget();
+            RestartAutoHideCountdown();
+            return;
+        }
+
+        var popup = new WindowPreviewPopup(
+            _previewTargetHandle,
+            item.WindowTitle,
+            item.Icon,
+            _settings.WindowPreviewWidth,
+            handle => ActivatePreviewWindow(handle, item));
+        popup.MouseEnter += WindowPreviewPopup_MouseEnter;
+        popup.MouseLeave += WindowPreviewPopup_MouseLeave;
+        popup.Closed += WindowPreviewPopup_Closed;
+        _windowPreviewPopup = popup;
+
+        if (!popup.ShowPreview())
+        {
+            popup.Close();
+            return;
+        }
+
+        PositionWindowPreview(button, popup);
+        ResetAutoHideCountdown();
+    }
+
+    private void WindowPreviewHideTimer_Tick(object? sender, EventArgs e)
+    {
+        _previewHideTimer.Stop();
+        if (_windowPreviewPopup?.IsMouseOver == true ||
+            _previewTargetButton?.IsMouseOver == true)
+        {
+            return;
+        }
+
+        HideWindowPreview();
+    }
+
+    private void WindowPreviewPopup_MouseEnter(object sender, MouseEventArgs e)
+    {
+        _previewHideTimer.Stop();
+    }
+
+    private void WindowPreviewPopup_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _previewHideTimer.Stop();
+        _previewHideTimer.Start();
+    }
+
+    private void WindowPreviewPopup_Closed(object? sender, EventArgs e)
+    {
+        if (!ReferenceEquals(sender, _windowPreviewPopup))
+        {
+            return;
+        }
+
+        _windowPreviewPopup = null;
+        ClearPreviewTarget();
+        RestartAutoHideCountdown();
+    }
+
+    private void HideWindowPreview()
+    {
+        _previewShowTimer.Stop();
+        _previewHideTimer.Stop();
+
+        WindowPreviewPopup? popup = _windowPreviewPopup;
+        if (popup?.IsVisible == true)
+        {
+            popup.HidePreview();
+            return;
+        }
+
+        _windowPreviewPopup = null;
+        ClearPreviewTarget();
+        popup?.Close();
+        RestartAutoHideCountdown();
+    }
+
+    private void ClearPreviewTarget()
+    {
+        if (_previewTargetButton != null)
+        {
+            ToolTipService.SetIsEnabled(_previewTargetButton, _previewTooltipWasEnabled);
+        }
+
+        _previewTargetButton = null;
+        _previewTargetItem = null;
+        _previewTargetHandle = IntPtr.Zero;
+    }
+
+    private static void PositionWindowPreview(FrameworkElement button, WindowPreviewPopup popup)
+    {
+        Point iconTopLeft = button.PointToScreen(new Point(0, 0));
+        Point iconTopRight = button.PointToScreen(new Point(button.ActualWidth, 0));
+        Rect workArea = SystemParameters.WorkArea;
+
+        popup.Left = Math.Clamp(
+            (iconTopLeft.X + iconTopRight.X - popup.ActualWidth) / 2,
+            workArea.Left,
+            Math.Max(workArea.Left, workArea.Right - popup.ActualWidth));
+        popup.Top = Math.Max(workArea.Top, iconTopLeft.Y - popup.ActualHeight - 12);
+    }
+
+    private void ActivatePreviewWindow(IntPtr handle, DockAppItem item)
+    {
+        if (IsTaskManagerItem(item))
+        {
+            ActivateTaskManagerOrLaunch();
+            return;
+        }
+
+        if (handle == IntPtr.Zero || !Win32Native.IsWindow(handle))
+        {
+            return;
+        }
+
+        if (Win32Native.IsIconic(handle))
+        {
+            Win32Native.ShowWindow(handle, Win32Native.SW_RESTORE);
+        }
+
+        Win32Native.SetForegroundWindow(handle);
     }
 
     private static void AnimateScale(ScaleTransform? transform, double target, int durationMs)

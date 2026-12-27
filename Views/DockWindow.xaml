@@ -5,7 +5,7 @@
         Icon="pack://application:,,,/img/TBarX_Icon.png"
         WindowStyle="None"
         AllowsTransparency="True"
-        Background="Transparent"
+        Background="{x:Null}"
         Topmost="True"
         ShowInTaskbar="False"
         ResizeMode="NoResize"
@@ -230,32 +230,13 @@
         </Style>
     </Window.Resources>
 
-    <!-- The dock window owns the full visual bounds; the aura is rendered on a sibling layer. -->
+    <!-- The aura uses a non-interactive sibling layer so empty margins pass through hit testing. -->
     <Grid x:Name="DockRootGrid"
           Margin="0"
-          Background="Transparent"
-          ClipToBounds="False"
-          PreviewMouseRightButtonDown="DockRootGrid_PreviewMouseRightButtonDown">
-        <Grid.ContextMenu>
-            <ContextMenu x:Name="DockContextMenu"
-                         Placement="MousePoint"
-                         TextElement.FontFamily="{DynamicResource AppFontFamily}"
-                         Opened="DockContextMenu_Opened"
-                         Closed="DockContextMenu_Closed">
-                <MenuItem Header="Administrador de tareas"
-                          Click="TaskManagerMenuItem_Click" />
-                <Separator />
-                <MenuItem x:Name="LockDockMenuItem"
-                          Header="Bloquear la barra de tareas"
-                          IsCheckable="True"
-                          Click="LockDockMenuItem_Click" />
-                <Separator />
-                <MenuItem Header="Configuración de la barra de tareas"
-                          Click="DockSettingsMenuItem_Click" />
-            </ContextMenu>
-        </Grid.ContextMenu>
+          Background="{x:Null}"
+          ClipToBounds="False">
         <Border x:Name="AuraLayer"
-                Background="Transparent"
+                Background="{x:Null}"
                 BorderThickness="6"
                 BorderBrush="#FF3B82F6"
                 CornerRadius="{Binding CornerRadius, ElementName=DockBorder}"
@@ -280,7 +261,26 @@
                 Margin="10,0,10,4"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Bottom"
-                Effect="{x:Null}">
+                Effect="{x:Null}"
+                PreviewMouseRightButtonDown="DockBorder_PreviewMouseRightButtonDown">
+            <Border.ContextMenu>
+                <ContextMenu x:Name="DockContextMenu"
+                             Placement="MousePoint"
+                             TextElement.FontFamily="{DynamicResource AppFontFamily}"
+                             Opened="DockContextMenu_Opened"
+                             Closed="DockContextMenu_Closed">
+                    <MenuItem Header="Administrador de tareas"
+                              Click="TaskManagerMenuItem_Click" />
+                    <Separator />
+                    <MenuItem x:Name="LockDockMenuItem"
+                              Header="Bloquear la barra de tareas"
+                              IsCheckable="True"
+                              Click="LockDockMenuItem_Click" />
+                    <Separator />
+                    <MenuItem Header="Configuración de la barra de tareas"
+                              Click="DockSettingsMenuItem_Click" />
+                </ContextMenu>
+            </Border.ContextMenu>
 
             <Grid x:Name="DockContentGrid" VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>

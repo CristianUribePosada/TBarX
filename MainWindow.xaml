@@ -703,7 +703,7 @@ FORM: Operate; a persistent two-column settings shell replaces the former single
                                                 <Border x:Name="PreviewDockCapsule"
                                                         Width="320"
                                                         Height="44"
-                                                        Background="#CC18181B"
+                                                        Background="#CC101216"
                                                         BorderBrush="#42FFFFFF"
                                                         BorderThickness="1"
                                                         CornerRadius="14"
@@ -718,12 +718,22 @@ FORM: Operate; a persistent two-column settings shell replaces the former single
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="&#xE80F;"
-                                                                   FontFamily="Segoe MDL2 Assets"
-                                                                   FontSize="14"
-                                                                   Foreground="#E8E8EA"
-                                                                   VerticalAlignment="Center"
-                                                                   Margin="14,0,0,0" />
+                                                        <Grid Grid.Column="0" Width="18" Height="18" Margin="14,0,0,0">
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="*" />
+                                                                <RowDefinition Height="2" />
+                                                                <RowDefinition Height="*" />
+                                                            </Grid.RowDefinitions>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="2" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Grid.Row="0" Grid.Column="0" Background="#F4F4F5" CornerRadius="1" />
+                                                            <Border Grid.Row="0" Grid.Column="2" Background="#F4F4F5" CornerRadius="1" />
+                                                            <Border Grid.Row="2" Grid.Column="0" Background="#F4F4F5" CornerRadius="1" />
+                                                            <Border Grid.Row="2" Grid.Column="2" Background="#F4F4F5" CornerRadius="1" />
+                                                        </Grid>
                                                         <StackPanel Grid.Column="1"
                                                                     Orientation="Horizontal"
                                                                     HorizontalAlignment="Center"
@@ -786,6 +796,53 @@ FORM: Operate; a persistent two-column settings shell replaces the former single
                                                       Checked="AutoHideDockToggle_Changed"
                                                       Unchecked="AutoHideDockToggle_Changed"
                                                       AutomationProperties.Name="Auto-ocultar Dock" />
+                                        </Grid>
+                                        <Grid Margin="0,2,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0">
+                                                <TextBlock Text="Vistas previas al pasar el mouse" Style="{StaticResource RowTitleStyle}" />
+                                                <TextBlock Text="Muestra una miniatura flotante de la ventana abierta al situar el cursor sobre su icono."
+                                                           Style="{StaticResource RowDescriptionStyle}" />
+                                            </StackPanel>
+                                            <CheckBox x:Name="WindowPreviewsToggle"
+                                                      Grid.Column="1"
+                                                      Style="{StaticResource ToggleSwitchStyle}"
+                                                      Checked="WindowPreviewsToggle_Changed"
+                                                      Unchecked="WindowPreviewsToggle_Changed"
+                                                      AutomationProperties.Name="Vistas previas al pasar el mouse" />
+                                        </Grid>
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Tamaño de vista previa"
+                                                       Style="{StaticResource RowTitleStyle}" />
+                                            <TextBlock x:Name="WindowPreviewWidthValueText"
+                                                       Grid.Column="1"
+                                                       Style="{StaticResource RowDescriptionStyle}"
+                                                       VerticalAlignment="Center" />
+                                            <Slider x:Name="WindowPreviewWidthSlider"
+                                                    Grid.Row="1"
+                                                    Grid.ColumnSpan="2"
+                                                    Minimum="180"
+                                                    Maximum="380"
+                                                    Value="240"
+                                                    SmallChange="10"
+                                                    LargeChange="20"
+                                                    TickFrequency="10"
+                                                    IsSnapToTickEnabled="True"
+                                                    IsEnabled="{Binding IsChecked, ElementName=WindowPreviewsToggle}"
+                                                    Margin="0,8,0,0"
+                                                    ValueChanged="WindowPreviewWidthSlider_ValueChanged"
+                                                    AutomationProperties.Name="Tamaño de vista previa en píxeles" />
                                         </Grid>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -950,7 +1007,7 @@ FORM: Operate; a persistent two-column settings shell replaces the former single
                                                 <Border x:Name="LightingPreviewCapsule"
                                                         Width="320"
                                                         Height="44"
-                                                        Background="#CC18181B"
+                                                        Background="#CC101216"
                                                         BorderBrush="#42FFFFFF"
                                                         BorderThickness="1"
                                                         CornerRadius="14"
@@ -965,12 +1022,22 @@ FORM: Operate; a persistent two-column settings shell replaces the former single
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="&#xE80F;"
-                                                                   FontFamily="Segoe MDL2 Assets"
-                                                                   FontSize="14"
-                                                                   Foreground="#E8E8EA"
-                                                                   VerticalAlignment="Center"
-                                                                   Margin="14,0,0,0" />
+                                                        <Grid Grid.Column="0" Width="18" Height="18" Margin="14,0,0,0">
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="*" />
+                                                                <RowDefinition Height="2" />
+                                                                <RowDefinition Height="*" />
+                                                            </Grid.RowDefinitions>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="2" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Grid.Row="0" Grid.Column="0" Background="#F4F4F5" CornerRadius="1" />
+                                                            <Border Grid.Row="0" Grid.Column="2" Background="#F4F4F5" CornerRadius="1" />
+                                                            <Border Grid.Row="2" Grid.Column="0" Background="#F4F4F5" CornerRadius="1" />
+                                                            <Border Grid.Row="2" Grid.Column="2" Background="#F4F4F5" CornerRadius="1" />
+                                                        </Grid>
                                                         <StackPanel Grid.Column="1"
                                                                     Orientation="Horizontal"
                                                                     HorizontalAlignment="Center"

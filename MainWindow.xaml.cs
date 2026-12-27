@@ -255,6 +255,9 @@ public partial class MainWindow : Window
             Clock24HourRadio.IsChecked = _settings.Use24HourClock;
             Clock12HourRadio.IsChecked = !_settings.Use24HourClock;
             AutoHideDockToggle.IsChecked = _settings.AutoHideDock;
+            WindowPreviewsToggle.IsChecked = _settings.EnableWindowPreviews;
+            WindowPreviewWidthSlider.Value = _settings.WindowPreviewWidth;
+            WindowPreviewWidthValueText.Text = $"{_settings.WindowPreviewWidth:0} px";
             FullWidthDockToggle.IsChecked = _settings.FullWidthDock;
             BorderGlowToggle.IsChecked = _settings.EnableBorderGlow;
             BorderRgbRadio.IsChecked = _settings.BorderRgbMode;
@@ -361,7 +364,9 @@ public partial class MainWindow : Window
         byte red = (byte)(abgr & 0xFF);
         byte green = (byte)((abgr >> 8) & 0xFF);
         byte blue = (byte)((abgr >> 16) & 0xFF);
-        PreviewDockCapsule.Background = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
+        var previewBackground = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
+        PreviewDockCapsule.Background = previewBackground;
+        LightingPreviewCapsule.Background = previewBackground;
         var previewCornerRadius = new CornerRadius(_settings.CornerRadius);
         PreviewDockCapsule.CornerRadius = previewCornerRadius;
         LightingPreviewCapsule.CornerRadius = previewCornerRadius;
@@ -1141,6 +1146,34 @@ public partial class MainWindow : Window
             : "Auto-ocultamiento del Dock desactivado.";
     }
 
+    private void WindowPreviewsToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isUpdatingUi)
+        {
+            return;
+        }
+
+        _settings.EnableWindowPreviews = WindowPreviewsToggle.IsChecked == true;
+        SyncDockIfActive();
+        _storageService.ScheduleSave(_settings);
+        StatusTextBlock.Text = _settings.EnableWindowPreviews
+            ? "Vistas previas del Dock activadas."
+            : "Vistas previas del Dock desactivadas.";
+    }
+
+    private void WindowPreviewWidthSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded || _isUpdatingUi)
+        {
+            return;
+        }
+
+        _settings.WindowPreviewWidth = WindowPreviewWidthSlider.Value;
+        WindowPreviewWidthValueText.Text = $"{_settings.WindowPreviewWidth:0} px";
+        _dockWindow?.UpdateWindowPreviewWidth(_settings.WindowPreviewWidth);
+        _storageService.ScheduleSave(_settings);
+    }
+
     private void FullWidthDockToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || _isUpdatingUi)
@@ -1589,6 +1622,8 @@ public partial class MainWindow : Window
         _settings.Use24HourClock = imported.Use24HourClock;
         _settings.IsDockModeEnabled = imported.IsDockModeEnabled;
         _settings.AutoHideDock = imported.AutoHideDock;
+        _settings.EnableWindowPreviews = imported.EnableWindowPreviews;
+        _settings.WindowPreviewWidth = imported.WindowPreviewWidth;
         _settings.FullWidthDock = imported.FullWidthDock;
         _settings.AlignAppsLeftInFullWidth = imported.AlignAppsLeftInFullWidth;
         _settings.LockDock = imported.LockDock;

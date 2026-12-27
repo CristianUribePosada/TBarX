@@ -486,7 +486,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Especificaciones internas / prompts de IA
+# Especificaciones internas
 DESIGN.md
 PRODUCT.md
 AGENTS.md

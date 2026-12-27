@@ -53,6 +53,17 @@ public sealed class TaskbarSettings
     public bool Use24HourClock { get; set; } = true;
     public bool IsDockModeEnabled { get; set; } = true;
     public bool AutoHideDock { get; set; }
+    public bool EnableWindowPreviews { get; set; } = true;
+    private double _windowPreviewWidth = 240;
+
+    public double WindowPreviewWidth
+    {
+        get => _windowPreviewWidth;
+        set => _windowPreviewWidth = double.IsFinite(value)
+            ? Math.Clamp(value, 180, 380)
+            : 240;
+    }
+
     public bool FullWidthDock { get; set; }
     public bool AlignAppsLeftInFullWidth { get; set; }
     public bool LockDock { get; set; }

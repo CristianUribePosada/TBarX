@@ -110,6 +110,26 @@ internal static class Win32Native
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct SIZE
+    {
+        public int Width;
+        public int Height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DWM_THUMBNAIL_PROPERTIES
+    {
+        public uint dwFlags;
+        public RECT rcDestination;
+        public RECT rcSource;
+        public byte opacity;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool fVisible;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool fSourceClientAreaOnly;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct INPUT
     {
         public uint type;
@@ -534,6 +554,22 @@ internal static class Win32Native
     #endregion
 
     #region dwmapi.dll
+
+    // Registra una miniatura DWM entre una ventana de destino y una ventana de origen.
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    public static extern int DwmRegisterThumbnail(IntPtr hwndDestination, IntPtr hwndSource, out IntPtr phThumbnailId);
+
+    // Libera el registro DWM de una miniatura.
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    public static extern int DwmUnregisterThumbnail(IntPtr hThumbnailId);
+
+    // Consulta el tamaño actual de la ventana de origen de una miniatura DWM.
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    public static extern int DwmQueryThumbnailSourceSize(IntPtr hThumbnail, out SIZE pSize);
+
+    // Actualiza el área, la opacidad y la visibilidad de una miniatura DWM.
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    public static extern int DwmUpdateThumbnailProperties(IntPtr hThumbnail, ref DWM_THUMBNAIL_PROPERTIES ptnProperties);
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
