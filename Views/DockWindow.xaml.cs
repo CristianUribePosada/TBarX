@@ -190,6 +190,8 @@ public partial class DockWindow : Window
     private readonly Dictionary<string, ImageSource?> _windowIconCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<string> _windowIconCacheOrder = [];
     private readonly object _windowIconCacheLock = new();
+    private Dictionary<IntPtr, string> _lastWindowTitles = [];
+    private bool _hasWindowSnapshot;
     private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _batteryTimer;
     private readonly DispatcherTimer _windowsTimer;
@@ -248,6 +250,7 @@ public partial class DockWindow : Window
             StatusAreaBackgroundVideo);
         _statusBackgroundMedia.SourceFailed += StatusBackgroundMedia_SourceFailed;
         StatusAreaBackgroundVideo.MediaOpened += StatusAreaBackgroundVideo_MediaOpened;
+        IsVisibleChanged += DockWindow_IsVisibleChanged;
         SourceInitialized += DockWindow_SourceInitialized;
         _openSettingsAction = openSettingsAction ?? throw new ArgumentNullException(nameof(openSettingsAction));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -283,7 +286,7 @@ public partial class DockWindow : Window
 
         _batteryTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(4)
+            Interval = TimeSpan.FromSeconds(10)
         };
         _batteryTimer.Tick += (_, _) => UpdateBatteryStatus();
 
@@ -295,7 +298,7 @@ public partial class DockWindow : Window
 
         _taskbarVisibilityTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(500)
+            Interval = TimeSpan.FromSeconds(5)
         };
         _taskbarVisibilityTimer.Tick += (_, _) => Win32Native.SetNativeTaskbarVisible(false);
 
@@ -322,7 +325,7 @@ public partial class DockWindow : Window
 
         _cursorDetectionTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(100)
+            Interval = TimeSpan.FromMilliseconds(500)
         };
         _cursorDetectionTimer.Tick += CheckCursorForAutoHideAndReveal;
 
@@ -340,7 +343,7 @@ public partial class DockWindow : Window
 
         _networkTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(4)
+            Interval = TimeSpan.FromSeconds(10)
         };
         _networkTimer.Tick += (_, _) => _ = RefreshNetworkStatusAsync();
 
@@ -388,6 +391,7 @@ public partial class DockWindow : Window
         {
             _statusBackgroundMedia.SourceFailed -= StatusBackgroundMedia_SourceFailed;
             StatusAreaBackgroundVideo.MediaOpened -= StatusAreaBackgroundVideo_MediaOpened;
+            IsVisibleChanged -= DockWindow_IsVisibleChanged;
             _statusBackgroundMedia.Dispose();
             _previewShowTimer.Stop();
             _previewHideTimer.Stop();
@@ -794,6 +798,7 @@ public partial class DockWindow : Window
 
         _isDockHidden = false;
         _isAnimatingHide = false;
+        UpdateDockMediaActivity();
         AnimateTop(_visibleTop, () => _isDockHidden = false);
     }
 
@@ -955,7 +960,7 @@ public partial class DockWindow : Window
             SyncPinnedItems();
             ApplySavedAppOrder();
             _saveSettings();
-            RefreshDockItems();
+            RefreshDockItems(forceUiUpdate: true);
             RefreshStartMenuApps();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
@@ -1060,7 +1065,18 @@ public partial class DockWindow : Window
         {
             _isDockHidden = true;
             _isAnimatingHide = false;
+            UpdateDockMediaActivity();
         });
+    }
+
+    private void DockWindow_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        => UpdateDockMediaActivity();
+
+    private void UpdateDockMediaActivity()
+    {
+        bool active = IsVisible && Visibility == Visibility.Visible && !_isDockHidden;
+        _statusBackgroundMedia.SetActive(active);
+        BorderLightingService.SetAnimationsEnabled(active);
     }
 
     private void AnimateTop(double targetTop, Action completed)
@@ -2124,7 +2140,7 @@ public partial class DockWindow : Window
         }
     }
 
-    private async void RefreshDockItems()
+    private async void RefreshDockItems(bool forceUiUpdate = false)
     {
         if (_isRefreshing || _isClosed)
         {
@@ -2134,6 +2150,7 @@ public partial class DockWindow : Window
         _isRefreshing = true;
         try
         {
+            bool pinnedItemsChanged = _pinnedDirty;
             if (_pinnedDirty)
             {
                 _pinnedDirty = false;
@@ -2143,8 +2160,12 @@ public partial class DockWindow : Window
             }
 
             List<RunningWindowInfo> openWindows = await Task.Run(EnumerateOpenWindows);
-            if (!_isClosed)
+            bool windowSnapshotChanged = !_hasWindowSnapshot ||
+                                         !HasSameWindowSnapshot(openWindows);
+            if (!_isClosed && (forceUiUpdate || pinnedItemsChanged || windowSnapshotChanged))
             {
+                _lastWindowTitles = openWindows.ToDictionary(window => window.Handle, window => window.Title);
+                _hasWindowSnapshot = true;
                 UpdateDockItems(openWindows);
             }
         }
@@ -2152,6 +2173,25 @@ public partial class DockWindow : Window
         {
             _isRefreshing = false;
         }
+    }
+
+    private bool HasSameWindowSnapshot(IReadOnlyCollection<RunningWindowInfo> openWindows)
+    {
+        if (_lastWindowTitles.Count != openWindows.Count)
+        {
+            return false;
+        }
+
+        foreach (RunningWindowInfo window in openWindows)
+        {
+            if (!_lastWindowTitles.TryGetValue(window.Handle, out string? previousTitle) ||
+                !string.Equals(previousTitle, window.Title, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void UpdateDockItems(List<RunningWindowInfo> openWindows)
@@ -2997,7 +3037,7 @@ public partial class DockWindow : Window
             SyncPinnedItems();
             ApplySavedAppOrder();
             _saveSettings();
-            RefreshDockItems();
+            RefreshDockItems(forceUiUpdate: true);
             RefreshStartMenuApps();
         }
         catch (Exception exception) when (
@@ -3292,7 +3332,7 @@ public partial class DockWindow : Window
             item.Icon,
             _settings.WindowPreviewWidth,
             handle => ActivatePreviewWindow(handle, item),
-            RefreshDockItems);
+            () => RefreshDockItems());
         popup.ApplyBorderSettings(_settings);
         popup.MouseEnter += WindowPreviewPopup_MouseEnter;
         popup.MouseLeave += WindowPreviewPopup_MouseLeave;

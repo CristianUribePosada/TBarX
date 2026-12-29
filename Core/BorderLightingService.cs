@@ -22,13 +22,17 @@ public static class BorderLightingService
     ];
 
     private static LinearGradientBrush? _rgbBorderBrush;
+    private static RotateTransform? _rgbBorderTransform;
+    private static ClockController? _rgbBorderAnimationController;
     private static SolidColorBrush? _rgbAuraBrush;
+    private static ClockController? _rgbAuraAnimationController;
     private static SolidColorBrush? _staticBorderBrush;
     private static SolidColorBrush? _staticAuraBrush;
     private static double _rgbBorderSpeed = double.NaN;
     private static double _rgbAuraSpeed = double.NaN;
     private static string? _staticBorderColor;
     private static string? _staticAuraColor;
+    private static bool _animationsEnabled = true;
 
     public static Brush CurrentBorderBrush { get; private set; } = Brushes.Transparent;
     public static Brush CurrentAuraBrush { get; private set; } = Brushes.Transparent;
@@ -88,12 +92,32 @@ public static class BorderLightingService
             return;
         }
 
-        border.Effect = new BlurEffect
+        if (border.Effect is not BlurEffect blurEffect)
         {
-            Radius = AuraIntensity,
-            KernelType = KernelType.Gaussian,
-            RenderingBias = RenderingBias.Performance
-        };
+            blurEffect = new BlurEffect
+            {
+                Radius = AuraIntensity,
+                KernelType = KernelType.Gaussian,
+                RenderingBias = RenderingBias.Performance
+            };
+            border.Effect = blurEffect;
+        }
+        else if (blurEffect.Radius != AuraIntensity)
+        {
+            blurEffect.Radius = AuraIntensity;
+        }
+    }
+
+    public static void SetAnimationsEnabled(bool enabled)
+    {
+        if (_animationsEnabled == enabled)
+        {
+            return;
+        }
+
+        _animationsEnabled = enabled;
+        SetAnimationState(_rgbBorderAnimationController, enabled);
+        SetAnimationState(_rgbAuraAnimationController, enabled);
     }
 
     public static Brush GetBorderBrush(TaskbarSettings settings)
@@ -102,10 +126,16 @@ public static class BorderLightingService
 
         if (settings.BorderRgbMode)
         {
-            if (_rgbBorderBrush is null || _rgbBorderSpeed != settings.RgbSpeed)
+            if (_rgbBorderBrush is null)
+            {
+                _rgbBorderBrush = CreateRgbBrush();
+                _rgbBorderTransform = (RotateTransform)_rgbBorderBrush.RelativeTransform;
+            }
+
+            if (_rgbBorderSpeed != settings.RgbSpeed)
             {
                 _rgbBorderSpeed = settings.RgbSpeed;
-                _rgbBorderBrush = CreateRgbBrush(settings.RgbSpeed);
+                ApplyRgbBorderAnimation(settings.RgbSpeed);
             }
 
             return CurrentBorderBrush = _rgbBorderBrush;
@@ -128,13 +158,15 @@ public static class BorderLightingService
         bool followsRgb = settings.BorderRgbMode && settings.AuraFollowsRgb;
         if (followsRgb)
         {
-            if (_rgbAuraBrush is null || _rgbAuraSpeed != settings.RgbSpeed)
+            if (_rgbAuraBrush is null)
+            {
+                _rgbAuraBrush = new SolidColorBrush(RgbColors[0]);
+            }
+
+            if (_rgbAuraSpeed != settings.RgbSpeed)
             {
                 _rgbAuraSpeed = settings.RgbSpeed;
-                _rgbAuraBrush = new SolidColorBrush(RgbColors[0]);
-                _rgbAuraBrush.BeginAnimation(
-                    SolidColorBrush.ColorProperty,
-                    CreateRgbColorAnimation(settings.RgbSpeed));
+                ApplyRgbAuraAnimation(settings.RgbSpeed);
             }
 
             return CurrentAuraBrush = _rgbAuraBrush;
@@ -170,7 +202,7 @@ public static class BorderLightingService
     public static Color ParseHexColor(string? value)
         => TryParseHexColor(value, out Color color) ? color : Color.FromRgb(0x3B, 0x82, 0xF6);
 
-    private static LinearGradientBrush CreateRgbBrush(double speed)
+    private static LinearGradientBrush CreateRgbBrush()
     {
         var brush = new LinearGradientBrush
         {
@@ -184,12 +216,46 @@ public static class BorderLightingService
             brush.GradientStops.Add(new GradientStop(RgbColors[i], i / (double)(RgbColors.Length - 1)));
         }
 
+        return brush;
+    }
+
+    private static void ApplyRgbBorderAnimation(double speed)
+    {
+        _rgbBorderTransform!.ApplyAnimationClock(RotateTransform.AngleProperty, null);
         var animation = new DoubleAnimation(0, 360, GetCycleDuration(speed))
         {
             RepeatBehavior = RepeatBehavior.Forever
         };
-        ((RotateTransform)brush.RelativeTransform).BeginAnimation(RotateTransform.AngleProperty, animation);
-        return brush;
+        AnimationClock clock = (AnimationClock)animation.CreateClock(true);
+        _rgbBorderTransform.ApplyAnimationClock(RotateTransform.AngleProperty, clock);
+        _rgbBorderAnimationController = clock.Controller;
+        SetAnimationState(_rgbBorderAnimationController, _animationsEnabled);
+    }
+
+    private static void ApplyRgbAuraAnimation(double speed)
+    {
+        _rgbAuraBrush!.ApplyAnimationClock(SolidColorBrush.ColorProperty, null);
+        AnimationClock clock = (AnimationClock)CreateRgbColorAnimation(speed).CreateClock(true);
+        _rgbAuraBrush.ApplyAnimationClock(SolidColorBrush.ColorProperty, clock);
+        _rgbAuraAnimationController = clock.Controller;
+        SetAnimationState(_rgbAuraAnimationController, _animationsEnabled);
+    }
+
+    private static void SetAnimationState(ClockController? controller, bool enabled)
+    {
+        if (controller is null)
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            controller.Resume();
+        }
+        else
+        {
+            controller.Pause();
+        }
     }
 
     private static ColorAnimationUsingKeyFrames CreateRgbColorAnimation(double speed)

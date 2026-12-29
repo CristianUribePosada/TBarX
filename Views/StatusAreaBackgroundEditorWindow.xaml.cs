@@ -278,6 +278,7 @@ internal sealed class StatusAreaPreviewContent : Grid, IDisposable
     private readonly TextBlock _clockDateText;
     private readonly Border _clockPanel;
     private readonly DispatcherTimer _timer;
+    private int _batteryRefreshCountdown;
     private bool _disposed;
 
     public StatusAreaPreviewContent(TaskbarSettings settings)
@@ -376,7 +377,7 @@ internal sealed class StatusAreaPreviewContent : Grid, IDisposable
         Refresh();
     }
 
-    public void Refresh()
+    public void Refresh(bool refreshBattery = true)
     {
         if (_disposed)
         {
@@ -395,25 +396,28 @@ internal sealed class StatusAreaPreviewContent : Grid, IDisposable
         _clockAmPmText.Visibility = _settings.Use24HourClock ? Visibility.Collapsed : Visibility.Visible;
         _clockDateText.Text = now.ToString("dd/MM/yyyy");
 
-        if (!Win32Native.GetSystemPowerStatus(out Win32Native.SYSTEM_POWER_STATUS status) ||
-            status.BatteryLifePercent == byte.MaxValue ||
-            (status.BatteryFlag & 0x80) != 0)
+        if (refreshBattery)
         {
-            _batteryFill.Width = 0;
-            _batteryFill.Fill = NormalBatteryBrush;
-            _batteryChargingIcon.Visibility = Visibility.Collapsed;
-            return;
-        }
+            if (!Win32Native.GetSystemPowerStatus(out Win32Native.SYSTEM_POWER_STATUS status) ||
+                status.BatteryLifePercent == byte.MaxValue ||
+                (status.BatteryFlag & 0x80) != 0)
+            {
+                _batteryFill.Width = 0;
+                _batteryFill.Fill = NormalBatteryBrush;
+                _batteryChargingIcon.Visibility = Visibility.Collapsed;
+                return;
+            }
 
-        int percent = Math.Clamp((int)status.BatteryLifePercent, 0, 100);
-        bool isCharging = status.ACLineStatus == 1;
-        _batteryFill.Width = 15 * percent / 100d;
-        _batteryFill.Fill = isCharging
-            ? ChargingBatteryBrush
-            : percent <= 20 && status.ACLineStatus == 0
-                ? LowBatteryBrush
-                : NormalBatteryBrush;
-        _batteryChargingIcon.Visibility = isCharging ? Visibility.Visible : Visibility.Collapsed;
+            int percent = Math.Clamp((int)status.BatteryLifePercent, 0, 100);
+            bool isCharging = status.ACLineStatus == 1;
+            _batteryFill.Width = 15 * percent / 100d;
+            _batteryFill.Fill = isCharging
+                ? ChargingBatteryBrush
+                : percent <= 20 && status.ACLineStatus == 0
+                    ? LowBatteryBrush
+                    : NormalBatteryBrush;
+            _batteryChargingIcon.Visibility = isCharging ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     public void Dispose()
@@ -428,7 +432,11 @@ internal sealed class StatusAreaPreviewContent : Grid, IDisposable
         _timer.Tick -= Timer_Tick;
     }
 
-    private void Timer_Tick(object? sender, EventArgs e) => Refresh();
+    private void Timer_Tick(object? sender, EventArgs e)
+    {
+        _batteryRefreshCountdown = (_batteryRefreshCountdown + 1) % 10;
+        Refresh(refreshBattery: _batteryRefreshCountdown == 0);
+    }
 
     private static Grid CreateIconSlot(UIElement icon, bool hasFollowingIcon)
     {

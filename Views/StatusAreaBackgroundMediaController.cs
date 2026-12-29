@@ -23,6 +23,8 @@ internal sealed class StatusAreaBackgroundMediaController : IDisposable
     private int _gifFrameIndex;
     private string? _sourcePath;
     private bool _disposed;
+    private bool _isActive = true;
+    private bool _videoPausedForInactive;
 
     public event EventHandler? SourceFailed;
 
@@ -77,6 +79,7 @@ internal sealed class StatusAreaBackgroundMediaController : IDisposable
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.DecodePixelWidth = 520;
             bitmap.UriSource = new Uri(fullPath);
             bitmap.EndInit();
             bitmap.Freeze();
@@ -103,7 +106,41 @@ internal sealed class StatusAreaBackgroundMediaController : IDisposable
         _video.Stop();
         _video.Source = null;
         _video.Visibility = System.Windows.Visibility.Collapsed;
+        _videoPausedForInactive = false;
         _sourcePath = null;
+    }
+
+    public void SetActive(bool active)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_isActive == active)
+        {
+            return;
+        }
+
+        _isActive = active;
+        if (!active)
+        {
+            _gifTimer.Stop();
+            if (_video.Source is not null)
+            {
+                _video.Pause();
+                _videoPausedForInactive = true;
+            }
+
+            return;
+        }
+
+        if (_gifFrames.Count > 1)
+        {
+            _gifTimer.Start();
+        }
+
+        if (_videoPausedForInactive && _video.Source is not null)
+        {
+            _videoPausedForInactive = false;
+            _video.Play();
+        }
     }
 
     public void Dispose()
@@ -143,7 +180,7 @@ internal sealed class StatusAreaBackgroundMediaController : IDisposable
 
         _image.Visibility = System.Windows.Visibility.Visible;
         ShowGifFrame(0);
-        if (_gifFrames.Count > 1)
+        if (_isActive && _gifFrames.Count > 1)
         {
             _gifTimer.Start();
         }
@@ -178,7 +215,17 @@ internal sealed class StatusAreaBackgroundMediaController : IDisposable
     }
 
     private void Video_MediaOpened(object? sender, System.Windows.RoutedEventArgs e)
-        => _video.Play();
+    {
+        if (_isActive)
+        {
+            _video.Play();
+        }
+        else
+        {
+            _video.Pause();
+            _videoPausedForInactive = true;
+        }
+    }
 
     private void Video_MediaEnded(object? sender, System.Windows.RoutedEventArgs e)
     {
