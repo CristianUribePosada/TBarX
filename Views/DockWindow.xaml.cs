@@ -3291,7 +3291,8 @@ public partial class DockWindow : Window
             item.WindowTitle,
             item.Icon,
             _settings.WindowPreviewWidth,
-            handle => ActivatePreviewWindow(handle, item));
+            handle => ActivatePreviewWindow(handle, item),
+            RefreshDockItems);
         popup.ApplyBorderSettings(_settings);
         popup.MouseEnter += WindowPreviewPopup_MouseEnter;
         popup.MouseLeave += WindowPreviewPopup_MouseLeave;

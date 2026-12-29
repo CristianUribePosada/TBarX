@@ -46,6 +46,8 @@
                 <Button Grid.Column="2"
                         Width="24"
                         Height="24"
+                        Panel.ZIndex="10"
+                        IsHitTestVisible="True"
                         Margin="8,0,0,0"
                         Padding="0"
                         Content="×"

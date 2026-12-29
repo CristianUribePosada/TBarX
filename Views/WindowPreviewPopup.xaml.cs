@@ -19,6 +19,7 @@ public partial class WindowPreviewPopup : Window
 
     private readonly IntPtr _sourceWindow;
     private readonly Action<IntPtr> _activateWindow;
+    private readonly Action _refreshRunningApps;
     private readonly TranslateTransform _previewTranslation = new();
     private IntPtr _thumbnail;
     private Win32Native.SIZE _sourceSize;
@@ -30,11 +31,13 @@ public partial class WindowPreviewPopup : Window
         string title,
         ImageSource? icon,
         double maxPreviewWidth,
-        Action<IntPtr> activateWindow)
+        Action<IntPtr> activateWindow,
+        Action refreshRunningApps)
     {
         InitializeComponent();
         _sourceWindow = sourceWindow;
         _activateWindow = activateWindow ?? throw new ArgumentNullException(nameof(activateWindow));
+        _refreshRunningApps = refreshRunningApps ?? throw new ArgumentNullException(nameof(refreshRunningApps));
         _maxPreviewWidth = ClampPreviewWidth(maxPreviewWidth);
         PreviewRoot.RenderTransform = _previewTranslation;
         WindowTitle.Text = string.IsNullOrWhiteSpace(title) ? "Ventana abierta" : title;
@@ -277,6 +280,9 @@ public partial class WindowPreviewPopup : Window
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
-        HidePreview();
+        e.Handled = true;
+        _ = Win32Native.PostMessage(_sourceWindow, Win32Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+        Close();
+        _refreshRunningApps();
     }
 }
